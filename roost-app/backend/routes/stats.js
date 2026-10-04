@@ -94,6 +94,9 @@ router.get('/', requireAdmin, async (req, res) => {
          COUNT(*) FILTER (WHERE boosted_until > now())::int AS "activeNow",
          COUNT(*) FILTER (WHERE boost_started_at IS NOT NULL)::int AS "everBoosted",
          COALESCE(SUM(GREATEST(view_count - boost_view_count_at_start, 0)) FILTER (WHERE boost_started_at IS NOT NULL), 0)::int AS "totalViewsGained",
+         COALESCE(SUM(GREATEST(
+           (SELECT COUNT(DISTINCT buyer_id)::int FROM conversations WHERE listing_id = listings.id) - boost_conversation_count_at_start, 0
+         )) FILTER (WHERE boost_started_at IS NOT NULL), 0)::int AS "totalConversationsGained",
          COALESCE(SUM(boost_price_paid_cents), 0)::int AS "totalRevenueCents"
        FROM listings`
     );
@@ -118,6 +121,7 @@ router.get('/', requireAdmin, async (req, res) => {
     out.boostActiveNow = boostStatsResult.rows[0].activeNow;
     out.boostEverBoosted = boostStatsResult.rows[0].everBoosted;
     out.boostTotalViewsGained = boostStatsResult.rows[0].totalViewsGained;
+    out.boostTotalConversationsGained = boostStatsResult.rows[0].totalConversationsGained;
     out.boostTotalRevenueCents = boostStatsResult.rows[0].totalRevenueCents;
     res.json(out);
   } catch (e) {

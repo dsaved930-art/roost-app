@@ -513,11 +513,12 @@ function buildListingPageHtml(l) {
   const isOwnListing = currentUser && l.postedByMe;
   // Always visible (not a popup gated behind a button) — signed-out visitors can type
   // a message immediately too; signing in is only asked for at send time, in wireSellerCompose.
+  const defaultComposeText = l.category === 'SUP' ? 'Hi, is this still available?' : 'Hi! Is this bird still available?';
   const sellerComposeHtml = isOwnListing ? '' : `
     <div class="seller-compose" id="seller-compose">
       <div class="seller-compose-label">Message seller</div>
       <div class="seller-compose-row">
-        <input type="text" id="inline-compose-text" maxlength="2000" placeholder="${l.category === 'SUP' ? 'Ask about this item…' : 'Introduce yourself and ask about this bird…'}">
+        <input type="text" id="inline-compose-text" maxlength="2000" value="${escapeAttr(defaultComposeText)}" placeholder="${l.category === 'SUP' ? 'Ask about this item…' : 'Introduce yourself and ask about this bird…'}">
         <button class="primary" id="inline-compose-send">Send</button>
       </div>
       <div id="inline-compose-scam-warning" class="warn-banner">A quick safety check: messages that mention wiring money, gift cards, or shipping without meeting in person are common scam patterns. If that's not what you meant, feel free to ignore this.</div>
@@ -529,7 +530,7 @@ function buildListingPageHtml(l) {
       <button class="seller-link" id="seller-profile-link" data-seller-id="${l.seller.id}">${escapeHtml(l.seller.name)}${l.seller.verified ? verifiedBadgeHtml('inline') : ''}</button>
       ${l.seller.reviewCount > 0
         ? `${starsDisplayHtml(l.seller.avgRating, 13)}<span class="rating-text">${l.seller.avgRating.toFixed(1)} (${l.seller.reviewCount})</span>`
-        : `<span class="rating-text">No reviews yet</span>`}
+        : ''}
     </div>` : '';
 
   const isPhoneContact = l.contactMethod === 'Phone';
@@ -759,6 +760,64 @@ document.getElementById('search-form-mobile').addEventListener('submit', (e) => 
   document.getElementById('search-input-mobile').blur(); // closes the on-screen keyboard once the search is applied
 });
 document.getElementById('sort-filter').addEventListener('change', applyFilters);
+
+// ===================== SEARCH AUTOCOMPLETE =====================
+// Suggests from the breeds/titles of listings actually on Roost right now, not a generic species
+// dictionary — suggesting "Green Wing Macaw" when nobody has one listed would just lead to a
+// dead-end search, which is worse than no suggestion at all.
+function collectSearchSuggestionSource() {
+  const counts = new Map(); // phrase exactly as a seller typed it -> how many DISTINCT listings use it
+  allListings.forEach(l => {
+    // a Set here means a listing whose title and breed are the same text only counts once,
+    // not twice — otherwise the suggestion count would overstate real inventory.
+    const phrases = new Set([l.breed, l.title].map(raw => String(raw || '').trim()).filter(p => p.length >= 2));
+    phrases.forEach(phrase => counts.set(phrase, (counts.get(phrase) || 0) + 1));
+  });
+  return counts;
+}
+
+// Prefix match against each WORD in a phrase, so "green" or just "g" both surface "Green Wing
+// Macaw" — a plain substring match would also catch awkward mid-word hits ("reen" -> "Green").
+function matchSearchSuggestions(query) {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const matches = [];
+  collectSearchSuggestionSource().forEach((count, phrase) => {
+    if (phrase.toLowerCase().split(/\s+/).some(w => w.startsWith(q))) matches.push({ phrase, count });
+  });
+  matches.sort((a, b) => b.count - a.count || a.phrase.localeCompare(b.phrase));
+  return matches.slice(0, 8);
+}
+
+function renderSearchSuggestions(dropdown, matches) {
+  if (matches.length === 0) { dropdown.classList.remove('show'); dropdown.innerHTML = ''; return; }
+  dropdown.innerHTML = matches.map(m => `
+    <div class="search-suggestion-item">
+      <span>${escapeHtml(m.phrase)}</span>
+      ${m.count > 1 ? `<span class="count">${m.count} listings</span>` : ''}
+    </div>`).join('');
+  dropdown.classList.add('show');
+}
+
+// Shared by both search boxes (desktop sidebar + mobile top bar) — each gets its own dropdown
+// element, but selecting a suggestion just sets the box's value and fires a real 'input' event,
+// so the existing per-box filter-and-sync logic above runs exactly as if someone had typed it.
+function setupSearchAutocomplete(input, dropdown) {
+  input.addEventListener('input', () => renderSearchSuggestions(dropdown, matchSearchSuggestions(input.value)));
+  dropdown.addEventListener('mousedown', (e) => {
+    const item = e.target.closest('.search-suggestion-item');
+    if (!item) return;
+    e.preventDefault(); // keeps focus on the input — a plain click would blur it and hide the dropdown first
+    input.value = item.querySelector('span').textContent;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    dropdown.classList.remove('show');
+    input.blur(); // closes the on-screen keyboard on phones, matches the Search button's own behavior
+  });
+  input.addEventListener('blur', () => dropdown.classList.remove('show'));
+  input.addEventListener('keydown', (e) => { if (e.key === 'Escape') dropdown.classList.remove('show'); });
+}
+setupSearchAutocomplete(document.getElementById('search-input'), document.getElementById('search-suggestions-desktop'));
+setupSearchAutocomplete(document.getElementById('search-input-mobile'), document.getElementById('search-suggestions-mobile'));
 
 // On iPhone, the on-screen keyboard shrinks the VISUAL viewport but not the LAYOUT viewport that
 // position:fixed elements size themselves against — so a fixed drawer doesn't shrink when the
@@ -1692,6 +1751,7 @@ async function openStats() {
         <div class="stat-card"><div class="num">${s.boostActiveNow || 0}</div><div class="label">Boosted right now</div></div>
         <div class="stat-card"><div class="num">${s.boostEverBoosted || 0}</div><div class="label">Listings ever boosted</div></div>
         <div class="stat-card"><div class="num">${s.boostTotalViewsGained || 0}</div><div class="label">Total views gained from boosts</div></div>
+        <div class="stat-card"><div class="num">${s.boostTotalConversationsGained || 0}</div><div class="label">Total messages gained from boosts</div></div>
         <div class="stat-card"><div class="num">$${((s.boostTotalRevenueCents || 0) / 100).toFixed(2)}</div><div class="label">Boost revenue collected</div></div>
       </div>
       <div class="stats-note">Counts each listing's most recent boost only — a listing boosted more than once doesn't add up across boosts yet. Fine for a read on adoption during the test period; worth a proper history table before this doubles as real revenue accounting.</div>
@@ -1753,6 +1813,7 @@ function buildStatsCsv(s) {
   row('Boosted right now', s.boostActiveNow || 0);
   row('Listings ever boosted', s.boostEverBoosted || 0);
   row('Total views gained from boosts', s.boostTotalViewsGained || 0);
+  row('Total messages gained from boosts', s.boostTotalConversationsGained || 0);
   row('Boost revenue collected ($)', ((s.boostTotalRevenueCents || 0) / 100).toFixed(2));
 
   return rows.join('\r\n');
