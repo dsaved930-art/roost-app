@@ -2,7 +2,8 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db');
 const { publicDisplayName } = require('../utils/displayName');
-const { requireAuth, setAuthCookie, clearAuthCookie } = require('../middleware/auth');
+const { requireAuth, requireAdmin, setAuthCookie, clearAuthCookie } = require('../middleware/auth');
+const { banUser, unbanUser } = require('../services/banUser');
 const { hashPassword, comparePassword } = require('../utils/passwords');
 const { containsUrl } = require('../utils/linkDetection');
 const { makeGuard } = require('../utils/rateLimit');
@@ -140,6 +141,29 @@ router.post('/me/delete', requireAuth, passwordGuard.middleware, async (req, res
     res.status(500).json({ error: 'Could not delete your account.' });
   } finally {
     client.release();
+  }
+});
+
+router.post('/admin/:userId/ban', requireAdmin, async (req, res) => {
+  try {
+    const reason = String((req.body && req.body.reason) || '').trim().slice(0, 500);
+    const result = await banUser(Number(req.params.userId), reason);
+    if (result.error) return res.status(result.status).json({ error: result.error });
+    res.json(result);
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'Could not ban that account.' });
+  }
+});
+
+router.post('/admin/:userId/unban', requireAdmin, async (req, res) => {
+  try {
+    const result = await unbanUser(Number(req.params.userId));
+    if (result.error) return res.status(result.status).json({ error: result.error });
+    res.json(result);
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'Could not unban that account.' });
   }
 });
 

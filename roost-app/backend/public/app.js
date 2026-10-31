@@ -593,7 +593,7 @@ function buildListingPageHtml(l) {
     ${l.postedByMe ? '' : `<button class="secondary alert-cta-btn" id="alert-cta-btn" style="width:100%;">${statIconSvg(BELL_ICON_PATH, 14)} Get alerts for listings like this</button>`}
     <div class="safety-note">Roost doesn't verify sellers or handle payments. Meet in person before any money changes hands, and never wire funds or pay with gift cards.</div>
     ${l.postedByMe ? `<div class="modal-actions"><button class="secondary" id="detail-edit-btn" style="width:100%;">Edit this listing</button></div>` : ''}
-    ${isAdmin() ? `<div class="modal-actions"><button class="secondary" id="modal-admin-remove" style="color:var(--rust-dark);border-color:var(--rust);">Remove listing</button></div>` : ''}
+    ${isAdmin() ? `<div class="modal-actions"><button class="secondary" id="modal-admin-remove" style="color:var(--rust-dark);border-color:var(--rust);">Remove listing</button>${l.seller && !l.postedByMe ? `<button class="secondary" id="modal-admin-ban" style="color:var(--rust-dark);border-color:var(--rust);">Ban seller</button>` : ''}</div>` : ''}
     <button class="report-link" id="report-btn">Report this listing</button>
   `;
 }
@@ -606,6 +606,18 @@ function wireListingPageHandlers(l, id) {
   if (detailEditBtn) detailEditBtn.addEventListener('click', () => editListing(id));
   const adminRemoveBtn = document.getElementById('modal-admin-remove');
   if (adminRemoveBtn) adminRemoveBtn.addEventListener('click', () => removeListing(id));
+  const adminBanBtn = document.getElementById('modal-admin-ban');
+  if (adminBanBtn) adminBanBtn.addEventListener('click', async () => {
+    const reason = prompt('Ban ' + l.seller.name + '? This deletes all their listings and blocks login. Reason (optional):');
+    if (reason === null) return;
+    try {
+      const r = await api('/users/admin/' + l.seller.id + '/ban', { method: 'POST', body: JSON.stringify({ reason }) });
+      showToast('Banned. ' + r.listingsRemoved + ' listing(s) removed.');
+      document.getElementById('tab-browse').click();
+    } catch (e) {
+      showToast((e.data && e.data.error) || 'Could not ban that account.');
+    }
+  });
   wireSellerCompose(id);
   const sellerProfileLink = document.getElementById('seller-profile-link');
   if (sellerProfileLink) sellerProfileLink.addEventListener('click', () => openSellerProfile(sellerProfileLink.dataset.sellerId));

@@ -38,6 +38,8 @@ const forgotPasswordEmailGuard = makeGuard({
 const resetPasswordGuard = makeGuard({ windowMs: 15 * 60 * 1000, maxFailures: 20, keyOf: req => 'reset-ip:' + req.ip });
 
 
+const BANNED_MESSAGE = 'This account has been suspended for violating Roost\'s rules. Contact support if you think this is a mistake.';
+
 router.post('/signup', signupGuard.middleware, async (req, res) => {
   try {
     const name = String(req.body.name || '').trim();
@@ -54,6 +56,7 @@ router.post('/signup', signupGuard.middleware, async (req, res) => {
 
     if (existing.rows.length > 0) {
       const found = existing.rows[0];
+      if (found.banned_at) return res.status(403).json({ error: BANNED_MESSAGE });
       if (found.password_hash) {
         return res.status(409).json({ error: 'An account with that email already exists — try logging in instead.' });
       }
@@ -97,6 +100,7 @@ router.post('/login', loginPerAccountGuard.middleware, loginPerIpGuard.middlewar
     }
 
     const user = result.rows[0];
+    if (user.banned_at) return res.status(403).json({ error: BANNED_MESSAGE });
     if (!user.password_hash) {
       loginPerAccountGuard.recordFailure(req); loginPerIpGuard.recordFailure(req);
       return res.status(400).json({ error: "This account doesn't have a password yet — sign up with this same email to set one." });

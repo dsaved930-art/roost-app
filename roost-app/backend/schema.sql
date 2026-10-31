@@ -262,3 +262,6 @@ CREATE INDEX IF NOT EXISTS idx_saved_listings_user ON saved_listings (user_id, c
 CREATE INDEX IF NOT EXISTS idx_users_verification_status ON users (verification_status);
 CREATE INDEX IF NOT EXISTS idx_email_verification_tokens_token ON email_verification_tokens (token);
 CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_token ON password_reset_tokens (token);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS banned_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS ban_reason TEXT;

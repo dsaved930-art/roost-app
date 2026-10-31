@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const pool = require('../db');
 
 const COOKIE_NAME = 'roost_token';
 const TOKEN_EXPIRY = '30d';
@@ -25,7 +26,7 @@ function clearAuthCookie(res) {
 // Attaches req.user if a valid token cookie is present. Never blocks the request —
 // routes that require login check req.user themselves; routes that require admin
 // use requireAdmin below.
-function authOptional(req, res, next) {
+async function authOptional(req, res, next) {
   const token = req.cookies && req.cookies[COOKIE_NAME];
   req.user = null;
   if (token) {
@@ -33,6 +34,19 @@ function authOptional(req, res, next) {
       req.user = jwt.verify(token, process.env.JWT_SECRET);
     } catch (e) {
       req.user = null; // expired or tampered token — treat as logged out
+    }
+  }
+  // Tokens last 30 days, so a ban has to be checked against the database on every request,
+  // not just at login, or a banned user stays signed in until their cookie expires.
+  if (req.user && req.path.startsWith('/api')) {
+    try {
+      const result = await pool.query('SELECT banned_at FROM users WHERE id = $1', [req.user.id]);
+      if (result.rows.length === 0 || result.rows[0].banned_at) {
+        req.user = null;
+        clearAuthCookie(res);
+      }
+    } catch (e) {
+      console.error('Ban check failed:', e);
     }
   }
   next();
