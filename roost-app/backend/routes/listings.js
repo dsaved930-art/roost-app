@@ -221,7 +221,9 @@ router.post('/:id/boost/checkout', requireAuth, async (req, res) => {
     }
 
     const base = (process.env.PUBLIC_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '');
-    const session = await stripe.checkout.sessions.create({
+    let session;
+    try {
+      session = await stripe.checkout.sessions.create({
       mode: 'payment',
       payment_method_types: ['card'],
       expires_at: Math.floor(Date.now() / 1000) + BOOST_CHECKOUT_LOCK_MINUTES * 60,
@@ -239,7 +241,13 @@ router.post('/:id/boost/checkout', requireAuth, async (req, res) => {
       success_url: `${base}/?boostConfirm=${listing.id}&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${base}/?boostCanceled=${listing.id}`,
       metadata: { listingId: String(listing.id), userId: String(req.user.id) }
-    });
+      });
+    } catch (stripeErr) {
+      // Without this, a failed Stripe call leaves the claim above in place for 30 minutes and the
+      // seller's retry is rejected as "already in progress".
+      await pool.query('UPDATE listings SET boost_checkout_locked_until = NULL WHERE id = $1', [listing.id]);
+      throw stripeErr;
+    }
     res.json({ url: session.url });
   } catch (e) {
     console.error(e);
