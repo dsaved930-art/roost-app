@@ -180,6 +180,22 @@ router.delete('/:id/save', requireAuth, async (req, res) => {
 // actually activating the boost) happens in /boost/confirm once Stripe
 // redirects back — this route only ever creates the session, it never
 // touches boosted_until itself.
+// Looks up the checkout this listing already has open, if it belongs to the same seller.
+async function reuseOpenCheckout(listingId, userId) {
+  try {
+    const result = await pool.query('SELECT boost_checkout_session_id AS "sessionId" FROM listings WHERE id = $1', [listingId]);
+    const sessionId = result.rows[0] && result.rows[0].sessionId;
+    if (!sessionId) return {};
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    if (!session.metadata || session.metadata.userId !== String(userId)) return {};
+    if (session.status === 'open' && session.url) return { url: session.url };
+    if (session.status === 'expired') return { expired: true };
+  } catch (e) {
+    console.error('Could not look up the existing boost checkout:', e);
+  }
+  return {};
+}
+
 router.post('/:id/boost/checkout', requireAuth, async (req, res) => {
   try {
     const listingResult = await pool.query(
@@ -201,7 +217,7 @@ router.post('/:id/boost/checkout', requireAuth, async (req, res) => {
     // has actually created anything. Postgres serializes concurrent UPDATEs
     // on the same row, so only one of two simultaneous requests can ever
     // win this claim; the loser sees 0 rows and is told to wait.
-    const claim = await pool.query(
+    const tryClaim = () => pool.query(
       `UPDATE listings SET boost_checkout_locked_until = now() + make_interval(mins => $1)
        WHERE id = $2
          AND (boost_checkout_locked_until IS NULL OR boost_checkout_locked_until <= now())
@@ -209,6 +225,18 @@ router.post('/:id/boost/checkout', requireAuth, async (req, res) => {
        RETURNING id`,
       [BOOST_CHECKOUT_LOCK_MINUTES, listing.id]
     );
+    let claim = await tryClaim();
+    if (claim.rows.length === 0) {
+      // Someone (usually this same seller who hit the browser's back arrow on Stripe's page) already
+      // has a checkout open. Send them back to that same page rather than blocking them, so they can
+      // still finish paying but can never end up with two open sessions to pay twice.
+      const reuse = await reuseOpenCheckout(listing.id, req.user.id);
+      if (reuse.url) return res.json({ url: reuse.url });
+      if (reuse.expired) {
+        await pool.query('UPDATE listings SET boost_checkout_locked_until = NULL WHERE id = $1', [listing.id]);
+        claim = await tryClaim();
+      }
+    }
     if (claim.rows.length === 0) {
       return res.status(409).json({ error: 'A boost checkout for this listing is already in progress — wait a few minutes and try again.' });
     }
@@ -248,6 +276,7 @@ router.post('/:id/boost/checkout', requireAuth, async (req, res) => {
       await pool.query('UPDATE listings SET boost_checkout_locked_until = NULL WHERE id = $1', [listing.id]);
       throw stripeErr;
     }
+    await pool.query('UPDATE listings SET boost_checkout_session_id = $1 WHERE id = $2', [session.id, listing.id]);
     res.json({ url: session.url });
   } catch (e) {
     console.error(e);
