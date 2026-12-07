@@ -3,7 +3,7 @@
 // free, for anyone. Read by both routes/listings.js (to skip payment) and
 // server.js (to tell the frontend so it can show honest "free" copy instead
 // of a price it isn't actually charging).
-const BOOST_FREE_TRIAL = true;
+const BOOST_FREE_TRIAL = false;
 
 // v1 is deliberately a single flat tier — simplest thing to actually test
 // whether sellers want this at all before building out multiple durations
