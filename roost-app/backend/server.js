@@ -25,6 +25,7 @@ app.use('/api/users', require('./routes/users'));
 app.use('/api/saved-searches', require('./routes/savedSearches'));
 app.use('/api/verification', require('./routes/verification'));
 app.use('/api/stats', require('./routes/stats'));
+app.use('/api/support', require('./routes/support'));
 app.use('/api/geocode', require('./routes/geocode'));
 
 // A Google Maps/Places browser API key is meant to be public — real

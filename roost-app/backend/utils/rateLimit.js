@@ -5,7 +5,7 @@
 //
 // Roost runs as a single server process, so in-memory is enough. If it ever runs on several servers
 // at once this should move to a shared store.
-function makeGuard({ windowMs, maxFailures, keyOf }) {
+function makeGuard({ windowMs, maxFailures, keyOf, message }) {
   const failures = new Map(); // key -> { count, resetAt }
   keyOf = keyOf || (req => (req.user ? 'u' + req.user.id : 'ip' + req.ip));
 
@@ -21,7 +21,8 @@ function makeGuard({ windowMs, maxFailures, keyOf }) {
       const entry = failures.get(keyOf(req));
       if (entry && entry.resetAt > Date.now() && entry.count >= maxFailures) {
         const minutes = Math.max(1, Math.ceil((entry.resetAt - Date.now()) / 60000));
-        return res.status(429).json({ error: `Too many incorrect attempts. Please try again in about ${minutes} minute${minutes === 1 ? '' : 's'}.` });
+        const wait = `${minutes} minute${minutes === 1 ? '' : 's'}`;
+        return res.status(429).json({ error: message ? message(wait) : `Too many incorrect attempts. Please try again in about ${wait}.` });
       }
       next();
     },

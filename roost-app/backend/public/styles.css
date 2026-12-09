@@ -541,6 +541,10 @@
 .myl-boost-btn{font-size:12px;padding:7px 14px;}
 .myl-boost-end-btn{font-size:11px;padding:5px 12px;color:var(--muted);}
 .myl-boost-disclaimer{flex-basis:100%;font-size:11px;color:var(--muted);}
+.myl-boost-help{color:var(--primary);white-space:nowrap;}
+.support-modal .auth-sub{color:var(--muted);font-size:13px;margin-bottom:18px;}
+.support-modal .field{margin-bottom:14px;}
+.support-modal textarea{min-height:120px;}
 .boost-result-icon{font-size:44px;margin-bottom:6px;}
 
 /* The rotating neon ring while a listing is actively boosted — same spirit

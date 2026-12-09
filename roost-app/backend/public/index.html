@@ -398,6 +398,7 @@
       <a href="#" id="footer-privacy">Privacy Policy</a>
       <a href="#" id="footer-species">Prohibited &amp; Protected Species</a>
       <a href="#" id="footer-dmca">DMCA Policy</a>
+      <a href="#" id="footer-support">Contact support</a>
       <a href="#" id="footer-stats" style="display:none;">Site Stats</a>
       <a href="#" id="footer-modqueue" style="display:none;">Moderation Queue</a>
       <a href="#" id="footer-verifqueue" style="display:none;">Verification Requests</a>
@@ -562,6 +563,44 @@
     <div class="modal-actions">
       <button class="secondary" id="clear-location">Clear location</button>
       <button class="primary" id="apply-location">Use this location</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="support-overlay">
+  <div class="modal support-modal">
+    <button class="modal-close" id="support-close">✕</button>
+    <div id="support-form-view">
+      <h2 style="font-size:20px;margin-bottom:4px;">Contact support</h2>
+      <div class="auth-sub">Tell us what's going on and we'll reply by email, usually within a day or two.</div>
+      <div class="field">
+        <label for="support-category">What's this about?</label>
+        <select id="support-category">
+          <option value="boost">Boost or payment</option>
+          <option value="account">My account</option>
+          <option value="problem">Report a scam or problem</option>
+          <option value="other">Something else</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="support-email">Your email (so we can reply)</label>
+        <input type="email" id="support-email" autocomplete="email" maxlength="200">
+      </div>
+      <div class="field">
+        <label for="support-message">Message</label>
+        <textarea id="support-message" maxlength="3000" placeholder="What happened? Include anything that helps, like the listing or what you clicked."></textarea>
+      </div>
+      <input type="text" id="support-website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;">
+      <div class="modal-actions">
+        <button class="secondary" id="support-cancel">Cancel</button>
+        <button class="primary" id="support-send">Send message</button>
+      </div>
+    </div>
+    <div id="support-done-view" style="display:none;text-align:center;padding:12px 0;">
+      <div style="font-size:34px;margin-bottom:8px;">✅</div>
+      <h2 style="font-size:20px;margin-bottom:6px;">Message sent</h2>
+      <div class="auth-sub">Thanks — we'll reply to the email you gave us.</div>
+      <button class="primary" id="support-done" style="margin-top:14px;">Close</button>
     </div>
   </div>
 </div>

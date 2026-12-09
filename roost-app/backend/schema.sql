@@ -266,3 +266,17 @@ CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_token ON password_reset_tok
 ALTER TABLE users ADD COLUMN IF NOT EXISTS banned_at TIMESTAMPTZ;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS ban_reason TEXT;
 ALTER TABLE listings ADD COLUMN IF NOT EXISTS boost_checkout_session_id TEXT;
+
+-- Messages from the "Contact support" form. Saved before any email is attempted, so a request is
+-- never lost if the mail server is down.
+CREATE TABLE IF NOT EXISTS support_requests (
+  id          SERIAL PRIMARY KEY,
+  user_id     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  name        TEXT,
+  email       TEXT NOT NULL,
+  category    TEXT NOT NULL,
+  listing_id  INTEGER,
+  message     TEXT NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_support_requests_created ON support_requests (created_at DESC);

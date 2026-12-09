@@ -2177,6 +2177,47 @@ document.getElementById('footer-terms').addEventListener('click', (e) => { e.pre
 document.getElementById('footer-privacy').addEventListener('click', (e) => { e.preventDefault(); openLegal('privacy'); });
 document.getElementById('footer-species').addEventListener('click', (e) => { e.preventDefault(); openLegal('species'); });
 document.getElementById('footer-dmca').addEventListener('click', (e) => { e.preventDefault(); openLegal('dmca'); });
+// ---- Contact support ----
+let supportListingId = null;
+function openSupport(opts = {}) {
+  supportListingId = opts.listingId || null;
+  document.getElementById('support-category').value = opts.category || 'other';
+  document.getElementById('support-email').value = (currentUser && currentUser.email) || '';
+  document.getElementById('support-message').value = '';
+  document.getElementById('support-website').value = '';
+  document.getElementById('support-form-view').style.display = '';
+  document.getElementById('support-done-view').style.display = 'none';
+  document.getElementById('support-overlay').classList.add('show');
+}
+function closeSupport() { document.getElementById('support-overlay').classList.remove('show'); }
+document.getElementById('footer-support').addEventListener('click', (e) => { e.preventDefault(); openSupport(); });
+document.getElementById('support-close').addEventListener('click', closeSupport);
+document.getElementById('support-cancel').addEventListener('click', closeSupport);
+document.getElementById('support-done').addEventListener('click', closeSupport);
+document.getElementById('support-overlay').addEventListener('click', (e) => { if (e.target.id === 'support-overlay') closeSupport(); });
+document.getElementById('support-send').addEventListener('click', async () => {
+  const btn = document.getElementById('support-send');
+  btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    await api('/support', {
+      method: 'POST',
+      body: JSON.stringify({
+        category: document.getElementById('support-category').value,
+        email: document.getElementById('support-email').value.trim(),
+        message: document.getElementById('support-message').value,
+        website: document.getElementById('support-website').value,
+        listingId: supportListingId
+      })
+    });
+    document.getElementById('support-form-view').style.display = 'none';
+    document.getElementById('support-done-view').style.display = '';
+  } catch (e) {
+    showToast((e.data && e.data.error) || 'Could not send your message. Please try again.');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Send message';
+  }
+});
+
 document.getElementById('open-species-policy').addEventListener('click', (e) => { e.preventDefault(); openLegal('species'); });
 document.getElementById('open-terms-from-form').addEventListener('click', (e) => { e.preventDefault(); openLegal('terms'); });
 document.getElementById('open-privacy-from-form').addEventListener('click', (e) => { e.preventDefault(); openLegal('privacy'); });
@@ -2659,7 +2700,7 @@ async function loadMyListings() {
       // Non-refundable, including an early sale — spelled out up front so it's
       // never a surprise raised after the fact. Doesn't apply during the free
       // trial, since there's nothing charged to refund.
-      const boostDisclaimerHtml = boostFreeTrial ? '' : `<div class="myl-boost-disclaimer">One-time charge, non-refundable — even if this sells or gets removed before the boost runs out.</div>`;
+      const boostDisclaimerHtml = boostFreeTrial ? '' : `<div class="myl-boost-disclaimer">One-time charge, non-refundable — even if this sells or gets removed before the boost runs out. <a href="#" class="myl-boost-help" data-id="${l.id}">Problem with a boost? Contact support</a></div>`;
       let boostSectionHtml = '';
       if (l.status === 'sold') {
         // Sold mid-boost: the boost isn't refunded, but leaving the seller
@@ -2713,6 +2754,9 @@ async function loadMyListings() {
         </div>
       </div>`;
     }).join('');
+    listEl.querySelectorAll('.myl-boost-help').forEach(a => {
+      a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openSupport({ category: 'boost', listingId: a.dataset.id }); });
+    });
     listEl.querySelectorAll('.myl-boost-btn').forEach(btn => {
       btn.addEventListener('click', (e) => { e.stopPropagation(); boostListing(btn.dataset.id, btn); });
     });
