@@ -2712,6 +2712,16 @@ async function boostListing(id, btn) {
   }
 }
 
+// Browsers keep the page frozen in memory when you leave for Stripe, so the back arrow brings it
+// back exactly as it was: Boost button stuck on "Starting checkout…". Put the label back.
+window.addEventListener('pageshow', (e) => {
+  if (!e.persisted) return;
+  document.querySelectorAll('.myl-boost-btn').forEach(btn => {
+    btn.disabled = false;
+    btn.textContent = boostButtonLabel();
+  });
+});
+
 // Lets a seller stop their own boost early if they don't want the exposure
 // anymore — never refunded, just stops it. The no-refund confirm() (same
 // pattern as deleting a listing elsewhere in this file) only appears once
