@@ -908,8 +908,8 @@ document.getElementById('location-indicator').addEventListener('click', () => {
   document.getElementById('loc-search').value = activeLocation ? activeLocation.text : '';
   document.getElementById('loc-radius').value = activeLocation ? activeLocation.radius : '5';
   updateRadiusLabel();
-  updateRadiusLabel();
   document.getElementById('location-overlay').classList.add('show');
+  refreshLocMap();
 });
 document.getElementById('location-close').addEventListener('click', () => document.getElementById('location-overlay').classList.remove('show'));
 document.getElementById('location-overlay').addEventListener('click', (e) => { if (e.target.id === 'location-overlay') document.getElementById('location-overlay').classList.remove('show'); });
@@ -929,7 +929,75 @@ function updateRadiusLabel() {
   const px = MIN_PX + t * (MAX_PX - MIN_PX);
   document.getElementById('radius-circle-fill').setAttribute('r', px);
   document.getElementById('radius-circle-outline').setAttribute('r', px);
+  refreshLocMap();
 }
+
+// Real map behind the radius slider: shows the searched city with a circle that grows and shrinks
+// as the slider moves. Needs Google Maps to be loaded; without it the simple drawing above stays.
+let locMap = null, locCircle = null, locMarker = null;
+let locGeocodeCache = { text: null, coords: null };
+let locMapRun = 0;
+const MILES_TO_METERS = 1609.34;
+
+function locMapAvailable() {
+  return !!(window.google && google.maps && google.maps.Map && google.maps.Circle);
+}
+
+async function getLocCenter() {
+  const input = document.getElementById('loc-search');
+  const text = input.value.trim().replace(/,\s*(USA|United States)$/i, '').trim();
+  if (!text) return null;
+  const verified = getVerifiedCoords(selectedLocCoords, selectedLocCoordsText, 'loc-search');
+  if (verified) return verified;
+  if (activeLocation && activeLocation.lat != null && activeLocation.text === text) return { lat: activeLocation.lat, lon: activeLocation.lon };
+  if (locGeocodeCache.text === text) return locGeocodeCache.coords;
+  if (!google.maps.Geocoder) return null;
+  const coords = await new Promise(resolve => {
+    new google.maps.Geocoder().geocode({ address: text, componentRestrictions: { country: 'US' } }, (results, status) => {
+      const loc = status === 'OK' && results && results[0] && results[0].geometry.location;
+      resolve(loc ? { lat: loc.lat(), lon: loc.lng() } : null);
+    });
+  });
+  locGeocodeCache = { text, coords };
+  return coords;
+}
+
+async function refreshLocMap() {
+  if (!locMapAvailable()) return;
+  const run = ++locMapRun;
+  const mapEl = document.getElementById('loc-map');
+  const wrap = document.getElementById('loc-map-wrap');
+  const center = await getLocCenter();
+  if (run !== locMapRun) return; // a newer slider move or search got here first
+  if (!center) { wrap.classList.remove('has-map'); mapEl.style.display = 'none'; return; }
+
+  wrap.classList.add('has-map');
+  mapEl.style.display = 'block';
+  const latLng = { lat: center.lat, lng: center.lon };
+  const radiusMeters = Number(document.getElementById('loc-radius').value) * MILES_TO_METERS;
+  if (!locMap) {
+    const css = getComputedStyle(document.documentElement);
+    locMap = new google.maps.Map(mapEl, {
+      center: latLng, zoom: 10, disableDefaultUI: true, zoomControl: true,
+      gestureHandling: 'cooperative', clickableIcons: false
+    });
+    locCircle = new google.maps.Circle({
+      map: locMap, center: latLng, radius: radiusMeters, clickable: false,
+      strokeColor: '#B14A2B', strokeOpacity: 0.9, strokeWeight: 2,
+      fillColor: '#E4C34A', fillOpacity: 0.28
+    });
+    locMarker = new google.maps.Marker({
+      map: locMap, position: latLng, clickable: false,
+      icon: { path: google.maps.SymbolPath.CIRCLE, scale: 6, fillColor: css.getPropertyValue('--rust').trim() || '#B14A2B', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 }
+    });
+  }
+  locCircle.setCenter(latLng);
+  locCircle.setRadius(radiusMeters);
+  locMarker.setPosition(latLng);
+  google.maps.event.trigger(locMap, 'resize'); // the map was created while the popup was hidden or changing size
+  locMap.fitBounds(locCircle.getBounds(), 16);
+}
+document.getElementById('loc-search').addEventListener('change', () => refreshLocMap());
 function setLocationIndicator() {
   const el = document.getElementById('location-indicator');
   const text = document.getElementById('location-indicator-text');
@@ -3675,6 +3743,7 @@ function initCityAutocomplete() {
         ? { lat: place.geometry.location.lat(), lon: place.geometry.location.lng() }
         : null;
       selectedLocCoordsText = locInput.value.trim();
+      refreshLocMap();
     });
   }
 }

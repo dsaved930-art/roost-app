@@ -548,8 +548,9 @@
       <input type="range" id="loc-radius" min="1" max="100" step="1" value="5">
       <span id="loc-radius-value">5 mi</span>
     </div>
-    <div class="radius-visual">
-      <svg viewBox="0 0 220 180">
+    <div class="radius-visual" id="loc-map-wrap">
+      <div id="loc-map" class="loc-map" style="display:none;"></div>
+      <svg id="radius-svg" viewBox="0 0 220 180">
         <circle id="radius-circle-fill" cx="110" cy="95" r="20" fill="var(--fin)" opacity="0.14"/>
         <circle id="radius-circle-outline" cx="110" cy="95" r="20" fill="none" stroke="var(--fin)" stroke-width="1.5" stroke-dasharray="4 4"/>
         <line x1="110" y1="25" x2="110" y2="165" stroke="var(--line)" stroke-width="1"/>
@@ -558,7 +559,6 @@
         <text id="radius-label" x="110" y="150" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--muted)">5 mi radius</text>
       </svg>
     </div>
-    <div class="hint" style="margin-bottom:16px;">Distance is calculated from real coordinates when available. If a city can't be located precisely, Roost falls back to matching by city and state instead.</div>
     <div class="modal-actions">
       <button class="secondary" id="clear-location">Clear location</button>
       <button class="primary" id="apply-location">Use this location</button>

@@ -115,6 +115,9 @@
   #loc-radius-value{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;color:var(--ink);min-width:52px;text-align:right;flex:0 0 auto;}
   .radius-visual{background:var(--canvas);border-radius:10px;padding:30px 20px;display:flex;align-items:center;justify-content:center;margin-bottom:20px;}
   .radius-visual svg{width:100%;max-width:220px;height:auto;}
+  .radius-visual.has-map{padding:0;overflow:hidden;display:block;}
+  .radius-visual.has-map svg{display:none;}
+  .loc-map{width:100%;height:280px;}
 
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;padding-bottom:60px;}
   .card{background:var(--panel);border:none;border-radius:10px;overflow:hidden;cursor:pointer;position:relative;transition:box-shadow .15s;display:block;color:inherit;text-decoration:none;}
