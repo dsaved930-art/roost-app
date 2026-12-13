@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../db');
-const { requireAdmin, requireAuth } = require('../middleware/auth');
+const { requireAdmin, requireAuth, requireVerifiedEmail } = require('../middleware/auth');
 const { notifySavedSearches } = require('../services/alerts');
 const { sendNewMessageEmail } = require('../utils/messageNotify');
 const { containsUrl } = require('../utils/linkDetection');
@@ -404,16 +404,14 @@ router.get('/:id', async (req, res) => {
       createdAt: l.created_at, reportCount: reportsResult.rows[0].count,
       sold: l.status === 'sold', status: l.status, soldAt: l.sold_at, shippingAvailable: l.shipping_available,
       contactLocked: !req.user,
-      hasContact: !!(l.contact_value && String(l.contact_value).trim()) && !validateContact(l.contact_method, l.contact_value),
+      hasContact: !!(l.contact_value && String(l.contact_value).trim()),
       postedByMe: !!(req.user && l.posted_by === req.user.id),
       savedByMe,
       seller
     };
     if (req.user) {
-      // Older listings may hold junk like "David123" — don't show it as if it were a real contact.
-      const contactOk = !validateContact(l.contact_method, l.contact_value);
       payload.contactMethod = l.contact_method;
-      payload.contactValue = contactOk ? l.contact_value : '';
+      payload.contactValue = l.contact_value;
       payload.posterName = l.poster_name;
     }
     res.json({ listing: payload });
@@ -432,7 +430,7 @@ router.get('/:id', async (req, res) => {
 const RAPTORS_ENABLED = false;
 const RAPTORS_OFF_MESSAGE = 'Birds of prey are not accepted on Roost at this time.';
 
-router.post('/', requireAuth, async (req, res) => {
+router.post('/', requireAuth, requireVerifiedEmail, async (req, res) => {
   try {
     const b = req.body || {};
     const required = ['title', 'category', 'city', 'state', 'description'];
@@ -554,7 +552,7 @@ router.post('/', requireAuth, async (req, res) => {
 // the frontend always sends the complete current set of photos either way.
 router.put('/:id', requireAuth, async (req, res) => {
   try {
-    const check = await pool.query('SELECT posted_by FROM listings WHERE id = $1', [req.params.id]);
+    const check = await pool.query('SELECT posted_by, contact_method, contact_value FROM listings WHERE id = $1', [req.params.id]);
     if (check.rows.length === 0) return res.status(404).json({ error: 'Listing not found.' });
     if (check.rows[0].posted_by !== req.user.id) {
       return res.status(403).json({ error: 'You can only edit your own listings.' });
@@ -584,7 +582,9 @@ router.put('/:id', requireAuth, async (req, res) => {
     // Contact details are optional now — buyers can always use in-app messaging.
     const contactMethod = b.contactMethod === 'Phone' ? 'Phone' : 'Email';
     const contactValue = String(b.contactValue || '').trim();
-    const contactErr = validateContact(contactMethod, contactValue);
+    // Listings that already have an older contact are left alone: only check it if it was changed.
+    const contactChanged = contactMethod !== check.rows[0].contact_method || contactValue !== String(check.rows[0].contact_value || '').trim();
+    const contactErr = contactChanged ? validateContact(contactMethod, contactValue) : null;
     if (contactErr) return res.status(400).json({ error: contactErr });
     const VALID_TRISTATE = ['yes', 'no', 'unknown'];
     const dnaSexed = VALID_TRISTATE.includes(b.dnaSexed) ? b.dnaSexed : 'unknown';
@@ -743,7 +743,7 @@ router.get('/:id/buyers', requireAuth, async (req, res) => {
 
 // Start (or continue) a conversation about this listing. Requires sign-in —
 // this is the messaging equivalent of the old "reveal contact info" gate.
-router.post('/:id/message', requireAuth, async (req, res) => {
+router.post('/:id/message', requireAuth, requireVerifiedEmail, async (req, res) => {
   try {
     const body = String((req.body && req.body.body) || '').trim();
     if (!body) return res.status(400).json({ error: 'Message cannot be empty.' });

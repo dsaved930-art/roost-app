@@ -1,4 +1,5 @@
 // ===================== API HELPER =====================
+let verifyPromptMessage = null; // server's "confirm your email" text, so the popup can replace the duplicate toast
 async function api(path, opts = {}) {
   const res = await fetch('/api' + path, {
     credentials: 'include',
@@ -11,6 +12,8 @@ async function api(path, opts = {}) {
     const err = new Error((data && data.error) || 'Request failed');
     err.status = res.status;
     err.data = data;
+    // Posting and messaging need a confirmed email: explain it once, in a popup, wherever it happens.
+    if (res.status === 403 && data && data.code === 'EMAIL_NOT_VERIFIED') { err.handled = true; showVerifyPrompt(data.error); }
     throw err;
   }
   return data;
@@ -747,6 +750,7 @@ async function reportListing(id) {
 }
 
 function showToast(msg) {
+  if (msg && msg === verifyPromptMessage) return; // the confirm-your-email popup already says this
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.classList.add('show');
@@ -1080,6 +1084,7 @@ document.getElementById('tab-post').addEventListener('click', () => openPostForm
 // sign-in detour via the auth modal's callback.
 function openPostForm(presetCategory) {
   if (!currentUser) { openAuthModal('signup', () => openPostForm(presetCategory)); return; }
+  if (!currentUser.emailVerified && currentUser.role !== 'admin') { showVerifyPrompt(); return; } // before they fill in a whole form
   if (editingListingId) resetPostForm(); // don't let a stale edit silently overwrite the wrong listing
   prefillPosterFields();
   switchView('post');
@@ -2210,6 +2215,50 @@ document.getElementById('footer-terms').addEventListener('click', (e) => { e.pre
 document.getElementById('footer-privacy').addEventListener('click', (e) => { e.preventDefault(); openLegal('privacy'); });
 document.getElementById('footer-species').addEventListener('click', (e) => { e.preventDefault(); openLegal('species'); });
 document.getElementById('footer-dmca').addEventListener('click', (e) => { e.preventDefault(); openLegal('dmca'); });
+
+// ---- Confirm-your-email popup (shown when posting or messaging without a confirmed email) ----
+function showVerifyPrompt(serverMessage) {
+  verifyPromptMessage = serverMessage || verifyPromptMessage;
+  const email = currentUser ? currentUser.email : 'your email';
+  document.getElementById('verify-text').textContent =
+    `To post a listing or send a message, please confirm ${email}. Open the email we sent you and click the link, then come back and try again.`;
+  document.getElementById('verify-overlay').classList.add('show');
+}
+function closeVerifyPrompt() { document.getElementById('verify-overlay').classList.remove('show'); }
+document.getElementById('verify-close').addEventListener('click', closeVerifyPrompt);
+document.getElementById('verify-dismiss').addEventListener('click', closeVerifyPrompt);
+document.getElementById('verify-overlay').addEventListener('click', (e) => { if (e.target.id === 'verify-overlay') closeVerifyPrompt(); });
+document.getElementById('verify-resend').addEventListener('click', async (e) => {
+  const btn = e.target;
+  btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    await api('/auth/resend-verification', { method: 'POST' });
+    btn.textContent = 'Sent! Check your inbox (and spam)';
+  } catch (err) {
+    btn.textContent = (err.data && err.data.error) || 'Could not send. Try again.';
+  }
+  setTimeout(() => { btn.disabled = false; btn.textContent = 'Send me the link again'; }, 4000);
+});
+
+// Admin: email every seller who hasn't confirmed yet (shows the count and asks first).
+document.getElementById('verify-reminders-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('verify-reminders-btn');
+  const status = document.getElementById('verify-reminders-status');
+  btn.disabled = true;
+  try {
+    const preview = await api('/users/admin/verification-reminders', { method: 'POST', body: JSON.stringify({ send: false }) });
+    if (preview.count === 0) { status.textContent = 'Every seller has already confirmed their email.'; return; }
+    if (!confirm(`Send a confirmation email to ${preview.count} seller${preview.count === 1 ? '' : 's'}? This can't be undone.`)) { status.textContent = 'Cancelled — nothing sent.'; return; }
+    status.textContent = 'Sending…';
+    const done = await api('/users/admin/verification-reminders', { method: 'POST', body: JSON.stringify({ send: true }) });
+    status.textContent = `Sent ${done.sent} email${done.sent === 1 ? '' : 's'}${done.failed ? `, ${done.failed} failed (see the server logs)` : ''}.`;
+  } catch (e) {
+    status.textContent = (e.data && e.data.error) || 'Could not send the reminders.';
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 // ---- Contact support ----
 let supportListingId = null;
 function openSupport(opts = {}) {

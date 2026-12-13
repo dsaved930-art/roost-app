@@ -4,6 +4,7 @@ const pool = require('../db');
 const { publicDisplayName } = require('../utils/displayName');
 const { requireAuth, requireAdmin, setAuthCookie, clearAuthCookie } = require('../middleware/auth');
 const { banUser, unbanUser } = require('../services/banUser');
+const { sendVerificationEmail } = require('../utils/emailVerification');
 const { hashPassword, comparePassword } = require('../utils/passwords');
 const { containsUrl } = require('../utils/linkDetection');
 const { makeGuard } = require('../utils/rateLimit');
@@ -141,6 +142,38 @@ router.post('/me/delete', requireAuth, passwordGuard.middleware, async (req, res
     res.status(500).json({ error: 'Could not delete your account.' });
   } finally {
     client.release();
+  }
+});
+
+// One-click reminder for existing sellers who never confirmed their email, now that posting and
+// messaging need it. Send {send:false} first to just get the count; {send:true} emails them.
+router.post('/admin/verification-reminders', requireAdmin, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, name, email FROM users u
+       WHERE u.email_verified = FALSE AND u.banned_at IS NULL AND u.password_hash IS NOT NULL AND u.role <> 'admin'
+         AND EXISTS (SELECT 1 FROM listings l WHERE l.posted_by = u.id)
+       ORDER BY u.id`
+    );
+    const sellers = result.rows;
+    if (!req.body || req.body.send !== true) return res.json({ count: sellers.length });
+
+    let sent = 0, failed = 0;
+    for (const user of sellers) {
+      try {
+        await pool.query('DELETE FROM email_verification_tokens WHERE user_id = $1', [user.id]);
+        await sendVerificationEmail(user, { reminder: true });
+        sent++;
+      } catch (e) {
+        failed++;
+        console.error('Verification reminder failed for user ' + user.id + ':', e);
+      }
+      await new Promise(r => setTimeout(r, 200)); // stay well under mail-server rate limits
+    }
+    res.json({ count: sellers.length, sent, failed });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'Could not send the reminders.' });
   }
 });
 

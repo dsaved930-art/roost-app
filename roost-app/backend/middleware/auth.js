@@ -71,4 +71,21 @@ function requireAuth(req, res, next) {
   next();
 }
 
-module.exports = { setAuthCookie, clearAuthCookie, authOptional, requireAdmin, requireAuth, COOKIE_NAME };
+const VERIFY_EMAIL_MESSAGE = 'Please confirm your email address first. We sent you a link, and you can ask for another one.';
+
+// To post a listing or send a message, the signed-in person must have clicked the link in their
+// confirmation email. Slows down people who sign up with made-up addresses. Admins are exempt.
+async function requireVerifiedEmail(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: 'Please sign in first.' });
+  if (req.user.role === 'admin') return next();
+  try {
+    const result = await pool.query('SELECT email_verified FROM users WHERE id = $1', [req.user.id]);
+    if (result.rows[0] && result.rows[0].email_verified) return next();
+    return res.status(403).json({ error: VERIFY_EMAIL_MESSAGE, code: 'EMAIL_NOT_VERIFIED' });
+  } catch (e) {
+    console.error('Email verification check failed:', e);
+    return res.status(500).json({ error: 'Something went wrong. Please try again.' });
+  }
+}
+
+module.exports = { setAuthCookie, clearAuthCookie, authOptional, requireAdmin, requireAuth, requireVerifiedEmail, VERIFY_EMAIL_MESSAGE, COOKIE_NAME };

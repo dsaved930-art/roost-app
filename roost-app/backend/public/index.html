@@ -426,6 +426,15 @@
     <div id="stats-body">Loading…</div>
     <div class="stats-note">These are real counts from your database. For deeper analytics (visitor sources, funnels, session replay) you'll still want a dedicated tool like Google Analytics, Plausible, or PostHog alongside this.</div>
 
+    <div class="stats-section-title">Email unverified sellers</div>
+    <div class="stats-sub" style="margin-bottom:12px;">
+      Posting and messaging now need a confirmed email. This sends a one-click
+      confirmation link to every seller who hasn't confirmed yet. You'll see
+      how many first and can cancel.
+    </div>
+    <button class="secondary" id="verify-reminders-btn" style="width:100%;">Email sellers who haven't confirmed</button>
+    <div id="verify-reminders-status" style="margin-top:10px;font-size:13px;color:var(--muted);"></div>
+
     <div class="stats-section-title">Backfill missing coordinates</div>
     <div class="stats-sub" style="margin-bottom:12px;">
       Listings created before real geocoding was added — or from a period
@@ -576,6 +585,17 @@
       <button class="secondary" id="clear-location">Clear location</button>
       <button class="primary" id="apply-location">Use this location</button>
     </div>
+  </div>
+</div>
+
+<div class="overlay" id="verify-overlay">
+  <div class="modal rate-modal" style="text-align:center;">
+    <button class="modal-close" id="verify-close">✕</button>
+    <div style="font-size:34px;margin-bottom:6px;">✉️</div>
+    <h2 style="font-size:20px;margin-bottom:6px;">Confirm your email first</h2>
+    <div class="auth-sub" id="verify-text" style="color:var(--muted);font-size:13px;margin-bottom:16px;"></div>
+    <button class="primary" id="verify-resend" style="width:100%;">Send me the link again</button>
+    <button class="secondary" id="verify-dismiss" style="width:100%;margin-top:8px;">Close</button>
   </div>
 </div>
 
