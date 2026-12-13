@@ -583,18 +583,15 @@ function buildListingPageHtml(l) {
          Call
        </a>` : '';
 
-  const contactBoxHtml = (l.contactLocked === undefined || l.hasContact === false) ? '' : (!l.contactLocked ? `
+  // Only admins see a listing's phone/email; everyone else is steered to Roost messaging.
+  const contactBoxHtml = (isAdmin() && l.hasContact !== false && l.contactValue) ? `
     <div class="contact-box">
-      <div class="label">${l.contactMethod || 'Contact'}</div>
+      <div class="label">${escapeHtml(l.contactMethod || 'Contact')} (admin only)</div>
       <div class="value-row">
         <div class="value">${escapeHtml(contactDisplayValue) || 'Not provided'}</div>
         ${callButtonHtml}
       </div>
-    </div>` : `
-    <div class="contact-locked">
-      <p>Sign in to see how to contact this seller.</p>
-      <button class="primary" id="contact-signin-btn">Sign in</button>
-    </div>`);
+    </div>` : '';
 
   const thumbStripHtml = photos.length > 1 ? `
     <div class="lp-thumbs">
@@ -635,7 +632,6 @@ function buildListingPageHtml(l) {
       <div class="lp-desc">${escapeHtml(l.description)}</div>
     </div>
     ${contactBoxHtml}
-    ${l.postedByMe ? '' : `<button class="secondary alert-cta-btn" id="alert-cta-btn" style="width:100%;">${statIconSvg(BELL_ICON_PATH, 14)} Get alerts for listings like this</button>`}
     <div class="safety-note">Roost doesn't verify sellers or handle payments. Meet in person before any money changes hands, and never wire funds or pay with gift cards.</div>
     <div id="similar-listings" data-listing-id="${l.id}"></div>
     ${l.postedByMe ? `<div class="modal-actions"><button class="secondary" id="detail-edit-btn" style="width:100%;">Edit this listing</button></div>` : ''}
@@ -646,8 +642,6 @@ function buildListingPageHtml(l) {
 
 function wireListingPageHandlers(l, id) {
   document.getElementById('report-btn').addEventListener('click', () => reportListing(id));
-  const contactSigninBtn = document.getElementById('contact-signin-btn');
-  if (contactSigninBtn) contactSigninBtn.addEventListener('click', () => openAuthModal('login', () => renderListingPage(id)));
   const detailEditBtn = document.getElementById('detail-edit-btn');
   if (detailEditBtn) detailEditBtn.addEventListener('click', () => editListing(id));
   const adminRemoveBtn = document.getElementById('modal-admin-remove');
@@ -684,24 +678,6 @@ function wireListingPageHandlers(l, id) {
         showToast('Could not update saved listings.');
       } finally {
         saveListingBtn.disabled = false;
-      }
-    });
-  }
-  const alertCtaBtn = document.getElementById('alert-cta-btn');
-  if (alertCtaBtn) {
-    alertCtaBtn.addEventListener('click', async () => {
-      if (!currentUser) { openAuthModal('login', () => renderListingPage(id)); return; }
-      alertCtaBtn.disabled = true;
-      const name = l.breed ? `${l.breed} alerts` : `${catInfo(l.category).label} alerts`;
-      try {
-        await api('/saved-searches', { method: 'POST', body: JSON.stringify({
-          name, category: l.category, query: l.breed || null, emailAlerts: true
-        }) });
-        alertCtaBtn.innerHTML = `${statIconSvg(BELL_ICON_PATH, 14)} Alert created — we'll email you about similar listings`;
-        refreshAlertsBadge();
-      } catch (e) {
-        showToast((e.data && e.data.error) || 'Could not create that alert.');
-        alertCtaBtn.disabled = false;
       }
     });
   }

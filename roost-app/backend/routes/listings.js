@@ -435,7 +435,9 @@ router.get('/:id', async (req, res) => {
       savedByMe,
       seller
     };
-    if (req.user) {
+    // Contact details stay private: buyers are meant to use Roost messaging. Only the listing's
+    // owner (their edit form needs it) and admins get them in the response.
+    if (req.user && (req.user.role === 'admin' || l.posted_by === req.user.id)) {
       payload.contactMethod = l.contact_method;
       payload.contactValue = l.contact_value;
       payload.posterName = l.poster_name;
