@@ -623,12 +623,12 @@ function buildListingPageHtml(l) {
     ${thumbStripHtml}
     <div class="lp-price">${l.status === 'sold' ? '<span class="sold-badge">SOLD</span> ' : l.status === 'pending' ? '<span class="pending-badge">PENDING</span> ' : ''}${formatPriceDisplay(l, 'Free to a good home')}${l.openToTrade ? tradeBadgeHtml() : ''}</div>
     ${sellerLineHtml}
+    ${sellerComposeHtml}
     ${buildDetailsBlockHtml(l)}
     <div class="lp-details">
       <div class="lp-details-title">Description</div>
       <div class="lp-desc">${escapeHtml(l.description)}</div>
     </div>
-    ${sellerComposeHtml}
     ${contactBoxHtml}
     ${l.postedByMe ? '' : `<button class="secondary alert-cta-btn" id="alert-cta-btn" style="width:100%;">${statIconSvg(BELL_ICON_PATH, 14)} Get alerts for listings like this</button>`}
     <div class="safety-note">Roost doesn't verify sellers or handle payments. Meet in person before any money changes hands, and never wire funds or pay with gift cards.</div>

@@ -438,7 +438,7 @@
      the list (mobile): hide the compose bar, nothing to reply to yet. */
   #thread-panel.empty .thread-compose{display:none;}
 
-  .seller-compose{background:linear-gradient(180deg,#F1F7FE 0%,#FFFFFF 70%);border:1.5px solid rgba(27,116,228,.38);border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:0 6px 20px rgba(27,116,228,.12);}
+  .seller-compose{background:linear-gradient(180deg,#F1F7FE 0%,#FFFFFF 70%);border:1.5px solid rgba(27,116,228,.38);border-radius:16px;padding:18px;margin-bottom:22px;box-shadow:0 6px 20px rgba(27,116,228,.12);}
   .seller-compose-label{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;color:var(--ink);margin-bottom:12px;}
   .seller-compose-icon{width:18px;height:18px;flex:0 0 auto;color:var(--primary);}
   .seller-compose-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
