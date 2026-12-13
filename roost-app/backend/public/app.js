@@ -280,6 +280,14 @@ function updatePostFormForCategory() {
 
 // ===================== BROWSE / FILTER =====================
 let activeLocation = null;
+const US_STATES = {AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'District of Columbia',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming'};
+// "California" or "CA" typed on its own means the whole state, not a point to measure distance from.
+function matchState(text) {
+  const t = String(text || '').trim().replace(/\.$/, '').toLowerCase();
+  if (!t) return null;
+  for (const [abbr, name] of Object.entries(US_STATES)) if (t === abbr.toLowerCase() || t === name.toLowerCase()) return abbr;
+  return null;
+}
 
 function formatDistance(miles) {
   if (miles < 0.1) return 'less than 0.1 mi away';
@@ -367,7 +375,11 @@ function applyFilters() {
     // enough volume that a nationwide boosted listing showing up in every
     // local search starts to feel spammy instead of just generous reach.
     if (activeLocation && !l.isBoosted) {
-      if (locationHasCoords && l.lat != null && l.lon != null) {
+      if (activeLocation.state) {
+        // A whole state was chosen: show everything in it, no distance involved.
+        l._distanceMiles = null;
+        if (String(l.state || '').toUpperCase() !== activeLocation.state) return false;
+      } else if (locationHasCoords && l.lat != null && l.lon != null) {
         // Real distance — both the search location and this listing geocoded successfully.
         l._distanceMiles = distanceMilesClient(activeLocation.lat, activeLocation.lon, Number(l.lat), Number(l.lon));
         if (l._distanceMiles > Number(activeLocation.radius)) return false;
@@ -910,7 +922,7 @@ document.getElementById('clear-filters').addEventListener('click', () => {
 
 document.getElementById('location-indicator').addEventListener('click', () => {
   document.getElementById('loc-search').value = activeLocation ? activeLocation.text : '';
-  document.getElementById('loc-radius').value = activeLocation ? activeLocation.radius : '5';
+  document.getElementById('loc-radius').value = activeLocation && activeLocation.radius ? activeLocation.radius : '5';
   updateRadiusLabel();
   document.getElementById('location-overlay').classList.add('show');
   refreshLocMap();
@@ -939,45 +951,60 @@ function updateRadiusLabel() {
 // Real map behind the radius slider: shows the searched city with a circle that grows and shrinks
 // as the slider moves. Needs Google Maps to be loaded; without it the simple drawing above stays.
 let locMap = null, locCircle = null, locMarker = null;
-let locGeocodeCache = { text: null, coords: null };
+let locTargetCache = { text: null, value: null };
 let locMapRun = 0;
 const MILES_TO_METERS = 1609.34;
 
 function locMapAvailable() {
   return !!(window.google && google.maps && google.maps.Map && google.maps.Circle);
 }
+function cleanLocText() {
+  return document.getElementById('loc-search').value.trim().replace(/,\s*(USA|United States)$/i, '').trim();
+}
 
-async function getLocCenter() {
-  const input = document.getElementById('loc-search');
-  const text = input.value.trim().replace(/,\s*(USA|United States)$/i, '').trim();
+// What the search box currently points at: a spot (circle on the map) or a whole state (no radius).
+async function getLocTarget() {
+  const text = cleanLocText();
   if (!text) return null;
+  const meta = selectedLocMeta && selectedLocMeta.text === text ? selectedLocMeta : null;
   const verified = getVerifiedCoords(selectedLocCoords, selectedLocCoordsText, 'loc-search');
-  if (verified) return verified;
-  if (activeLocation && activeLocation.lat != null && activeLocation.text === text) return { lat: activeLocation.lat, lon: activeLocation.lon };
-  if (locGeocodeCache.text === text) return locGeocodeCache.coords;
-  if (!google.maps.Geocoder) return null;
-  const coords = await new Promise(resolve => {
-    new google.maps.Geocoder().geocode({ address: text, componentRestrictions: { country: 'US' } }, (results, status) => {
-      const loc = status === 'OK' && results && results[0] && results[0].geometry.location;
-      resolve(loc ? { lat: loc.lat(), lon: loc.lng() } : null);
+  if (verified && meta) return { center: verified, viewport: meta.viewport, state: meta.state };
+  if (locTargetCache.text === text) return locTargetCache.value;
+  let value = null;
+  if (verified) value = { center: verified, viewport: null, state: null };
+  else if (activeLocation && activeLocation.lat != null && activeLocation.text === text) value = { center: { lat: activeLocation.lat, lon: activeLocation.lon }, viewport: null, state: null };
+  else if (google.maps.Geocoder) {
+    value = await new Promise(resolve => {
+      new google.maps.Geocoder().geocode({ address: text, componentRestrictions: { country: 'US' } }, (results, status) => {
+        const r = status === 'OK' && results && results[0];
+        if (!r) return resolve(null);
+        const comp = r.types.includes('administrative_area_level_1') && r.address_components.find(c => c.types.includes('administrative_area_level_1'));
+        resolve({ center: { lat: r.geometry.location.lat(), lon: r.geometry.location.lng() }, viewport: r.geometry.viewport || null, state: comp ? comp.short_name : null });
+      });
     });
-  });
-  locGeocodeCache = { text, coords };
-  return coords;
+  }
+  locTargetCache = { text, value };
+  return value;
 }
 
 async function refreshLocMap() {
+  const typedIsState = !!matchState(cleanLocText());
+  // A whole state has no radius, so the slider goes away while one is selected.
+  const group = document.getElementById('loc-radius-group');
+  if (group) group.style.display = typedIsState ? 'none' : '';
   if (!locMapAvailable()) return;
   const run = ++locMapRun;
   const mapEl = document.getElementById('loc-map');
   const wrap = document.getElementById('loc-map-wrap');
-  const center = await getLocCenter();
+  const target = await getLocTarget();
   if (run !== locMapRun) return; // a newer slider move or search got here first
-  if (!center) { wrap.classList.remove('has-map'); mapEl.style.display = 'none'; return; }
+  if (!target) { wrap.classList.remove('has-map'); mapEl.style.display = 'none'; return; }
+  const isState = !!target.state;
+  if (group) group.style.display = isState ? 'none' : '';
 
   wrap.classList.add('has-map');
   mapEl.style.display = 'block';
-  const latLng = { lat: center.lat, lng: center.lon };
+  const latLng = { lat: target.center.lat, lng: target.center.lon };
   const radiusMeters = Number(document.getElementById('loc-radius').value) * MILES_TO_METERS;
   if (!locMap) {
     const css = getComputedStyle(document.documentElement);
@@ -986,32 +1013,43 @@ async function refreshLocMap() {
       gestureHandling: 'cooperative', clickableIcons: false
     });
     locCircle = new google.maps.Circle({
-      map: locMap, center: latLng, radius: radiusMeters, clickable: false,
+      center: latLng, radius: radiusMeters, clickable: false,
       strokeColor: '#B14A2B', strokeOpacity: 0.9, strokeWeight: 2,
       fillColor: '#E4C34A', fillOpacity: 0.28
     });
     locMarker = new google.maps.Marker({
-      map: locMap, position: latLng, clickable: false,
+      position: latLng, clickable: false,
       icon: { path: google.maps.SymbolPath.CIRCLE, scale: 6, fillColor: css.getPropertyValue('--rust').trim() || '#B14A2B', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 }
     });
   }
-  locCircle.setCenter(latLng);
-  locCircle.setRadius(radiusMeters);
-  locMarker.setPosition(latLng);
   google.maps.event.trigger(locMap, 'resize'); // the map was created while the popup was hidden or changing size
-  locMap.fitBounds(locCircle.getBounds(), 16);
+  if (isState) {
+    locCircle.setMap(null); locMarker.setMap(null);
+    if (target.viewport) locMap.fitBounds(target.viewport);
+    else { locMap.setCenter(latLng); locMap.setZoom(6); }
+  } else {
+    locCircle.setMap(locMap); locMarker.setMap(locMap);
+    locCircle.setCenter(latLng);
+    locCircle.setRadius(radiusMeters);
+    locMarker.setPosition(latLng);
+    locMap.fitBounds(locCircle.getBounds(), 16);
+  }
 }
 document.getElementById('loc-search').addEventListener('change', () => refreshLocMap());
+document.getElementById('loc-search').addEventListener('input', () => {
+  // typing a state name: the radius slider has no meaning, so hide it right away
+  document.getElementById('loc-radius-group').style.display = matchState(cleanLocText()) ? 'none' : '';
+});
 function setLocationIndicator() {
   const el = document.getElementById('location-indicator');
   const text = document.getElementById('location-indicator-text');
-  if (activeLocation) { text.textContent = `${activeLocation.text} · ${activeLocation.radius} mi`; el.classList.remove('unset'); }
+  if (activeLocation) { text.textContent = activeLocation.state ? activeLocation.text : `${activeLocation.text} · ${activeLocation.radius} mi`; el.classList.remove('unset'); }
   else { text.textContent = 'Choose a location'; el.classList.add('unset'); }
   // Same location, shown above the listings (e.g. "Lodi, CA") so it's obvious what's being searched.
   const chip = document.getElementById('results-loc-btn');
   document.getElementById('results-loc-text').textContent = activeLocation ? activeLocation.text : 'Choose location';
   chip.classList.toggle('unset', !activeLocation);
-  chip.title = activeLocation ? 'Searching within ' + activeLocation.radius + ' mi - tap to change' : 'Choose a location';
+  chip.title = !activeLocation ? 'Choose a location' : activeLocation.state ? 'Showing the whole state - tap to change' : 'Searching within ' + activeLocation.radius + ' mi - tap to change';
 }
 document.getElementById('results-loc-btn').addEventListener('click', () => document.getElementById('location-indicator').click());
 
@@ -1036,6 +1074,23 @@ document.getElementById('apply-location').addEventListener('click', async () => 
 
   if (!text) {
     activeLocation = null;
+    setLocationIndicator();
+    document.getElementById('location-overlay').classList.remove('show');
+    applyFilters();
+    return;
+  }
+
+  const pickMeta = selectedLocMeta && selectedLocMeta.text === text ? selectedLocMeta : null;
+  if (pickMeta && pickMeta.country) { // "United States" = no location limit at all
+    activeLocation = null;
+    setLocationIndicator();
+    document.getElementById('location-overlay').classList.remove('show');
+    applyFilters();
+    return;
+  }
+  const stateAbbr = pickMeta ? pickMeta.state : matchState(text);
+  if (stateAbbr) {
+    activeLocation = { text: US_STATES[stateAbbr], radius: null, state: stateAbbr, lat: null, lon: null };
     setLocationIndicator();
     document.getElementById('location-overlay').classList.remove('show');
     applyFilters();
@@ -3201,7 +3256,7 @@ document.getElementById('save-search-confirm').addEventListener('click', async (
     query: document.getElementById('search-input').value.trim() || null,
     priceMin: document.getElementById('price-min').value || null,
     priceMax: document.getElementById('price-max').value || null,
-    locationText: activeLocation ? activeLocation.text : null,
+    locationText: activeLocation ? (activeLocation.state || activeLocation.text) : null,
     tradeOnly: document.getElementById('trade-filter').checked,
     emailAlerts: true
   };
@@ -3817,6 +3872,7 @@ let selectedCityCoords = null;
 let selectedCityCoordsText = null; // exact field text at the moment coords were captured
 let selectedLocCoords = null;
 let selectedLocCoordsText = null;
+let selectedLocMeta = null; // what kind of place the dropdown pick was (a city, a ZIP, a whole state, the whole country)
 
 // Returns the captured coordinates only if the field's current text still
 // matches what was there when they were captured — if the seller edited
@@ -3865,10 +3921,11 @@ function initCityAutocomplete() {
   // "Change location" search — same coordinate-capture approach.
   const locInput = document.getElementById('loc-search');
   if (locInput && window.google && window.google.maps && window.google.maps.places) {
+    // "(regions)" suggests cities, ZIP codes, counties and whole states ("California, USA"), not just cities.
     const locAutocomplete = new google.maps.places.Autocomplete(locInput, {
-      types: ['(cities)'],
+      types: ['(regions)'],
       componentRestrictions: { country: 'us' },
-      fields: ['address_components', 'geometry']
+      fields: ['address_components', 'geometry', 'types']
     });
     locAutocomplete.addListener('place_changed', () => {
       const place = locAutocomplete.getPlace();
@@ -3877,6 +3934,14 @@ function initCityAutocomplete() {
         ? { lat: place.geometry.location.lat(), lon: place.geometry.location.lng() }
         : null;
       selectedLocCoordsText = locInput.value.trim();
+      const types = (place && place.types) || [];
+      const stateComp = ((place && place.address_components) || []).find(c => c.types.includes('administrative_area_level_1'));
+      selectedLocMeta = {
+        text: selectedLocCoordsText,
+        viewport: (place && place.geometry && place.geometry.viewport) || null,
+        state: types.includes('administrative_area_level_1') && stateComp ? stateComp.short_name : null,
+        country: types.includes('country')
+      };
       refreshLocMap();
     });
   }

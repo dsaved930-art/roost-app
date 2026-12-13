@@ -52,7 +52,8 @@
   .sidebar-backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:99;}
   .sidebar-backdrop.show{display:block;}
   body.drawer-open-lock{position:fixed;left:0;right:0;overflow:hidden;width:100%;}
-  .mobile-filter-btn{display:flex;align-items:center;gap:8px;width:100%;padding:11px 16px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;color:var(--ink);margin-bottom:14px;position:relative;}
+  .mobile-filter-btn{flex:0 0 auto;width:44px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;color:var(--muted);position:relative;}
+  .mobile-filter-btn:hover, .mobile-filter-btn.active{background:var(--canvas);color:var(--ink);}
   .mobile-filter-btn svg{width:18px;height:18px;}
   .filter-badge{position:absolute;top:-5px;right:-5px;background:var(--primary);color:#fff;font-family:'IBM Plex Mono',monospace;font-size:10px;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;}
 
@@ -92,13 +93,12 @@
   .count-line{font-size:13px;color:var(--muted);margin:0;font-family:'IBM Plex Mono',monospace;}
   .results-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;}
   .results-loc{display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:62%;background:none;border:none;padding:4px 2px;cursor:pointer;font-family:'Public Sans',sans-serif;font-size:13px;font-weight:600;color:var(--ink);}
-  .results-loc svg{width:16px;height:16px;flex:0 0 auto;color:var(--rust);}
+  .results-loc svg{width:16px;height:16px;flex:0 0 auto;color:var(--primary);}
   .results-loc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .results-loc:hover span{text-decoration:underline;}
   .results-loc.unset{color:var(--muted);font-weight:500;}
   /* Header: the "More" menu is phone-only, and phones get a short "Birds for sale" tagline */
   .more-btn, .tab-logout{display:none;}
-  .tag-short{display:none;}
   .auth-area .short{display:none;}
   .browse-search-row{display:flex;gap:8px;margin-bottom:14px;}
   .browse-search-row input[type=search]{flex:1;min-width:0;padding:11px 13px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-family:'Public Sans',sans-serif;background:#fff;-webkit-appearance:none;appearance:none;}
@@ -305,12 +305,11 @@
     .top-inner{flex-direction:row;flex-wrap:nowrap;align-items:center;padding:10px 12px;gap:6px;}
     .brand{margin-right:auto;min-width:0;gap:8px;}
     .brand h1{font-size:20px;line-height:1.1;}
-    .brand small{white-space:nowrap;font-size:10px;letter-spacing:.4px;}
+    .brand small{font-size:9.5px;letter-spacing:.4px;}
     .brand-mark svg{width:26px;height:26px;}
     .auth-area button, .more-btn{white-space:nowrap;}
     .auth-area{gap:8px;flex:0 0 auto;}
-    .tag-full{display:none;}
-    .tag-short{display:inline;}
+    .brand small{white-space:normal;max-width:96px;line-height:1.2;}
     .auth-area{gap:10px;}
     .auth-area .greeting-btn{max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;}
     .auth-area #logout-btn{display:none;}

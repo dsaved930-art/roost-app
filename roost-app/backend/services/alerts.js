@@ -27,8 +27,15 @@ function matchesSearch(search, listing) {
   }
 
   if (search.location_text) {
-    const hay = `${listing.city} ${listing.state}`.toLowerCase();
-    if (!hay.includes(search.location_text.toLowerCase())) return false;
+    const wanted = search.location_text.trim();
+    if (/^[A-Za-z]{2}$/.test(wanted)) {
+      // A whole state (e.g. "CA") — compare exactly, so "ca" doesn't match every city with "ca" in its name.
+      if (String(listing.state || '').toUpperCase() !== wanted.toUpperCase()) return false;
+    } else {
+      // Commas are dropped on both sides: a saved "Lodi, CA" has to match the listing's "Lodi CA".
+      const hay = `${listing.city} ${listing.state}`.toLowerCase().replace(/,/g, '');
+      if (!hay.includes(wanted.toLowerCase().replace(/,/g, ''))) return false;
+    }
   }
 
   if (search.trade_only && !listing.open_to_trade) return false;
