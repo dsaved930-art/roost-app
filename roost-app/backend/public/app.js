@@ -490,12 +490,17 @@ function updateFilterBadge() {
 }
 
 // ===================== DETAIL MODAL =====================
+// A detail the seller didn't fill in is left out entirely, rather than showing "?" or "Not specified".
+function isBlankDetail(v) {
+  return v == null || /^(|unknown|\?|n\/a|not specified)$/i.test(String(v).trim());
+}
 function traitRowHtml(iconEmoji, label, tristateValue) {
-  const displayText = tristateValue === 'yes' ? 'Yes' : tristateValue === 'no' ? 'No' : 'Not specified';
-  return `<div class="trait-row"><span class="trait-label">${iconEmoji} ${label}:</span> <span class="trait-value">${displayText}</span></div>`;
+  if (tristateValue !== 'yes' && tristateValue !== 'no') return '';
+  return `<div class="trait-row"><span class="trait-label">${iconEmoji} ${label}:</span> <span class="trait-value">${tristateValue === 'yes' ? 'Yes' : 'No'}</span></div>`;
 }
 function plainTraitRowHtml(iconEmoji, label, value) {
-  return `<div class="trait-row"><span class="trait-label">${iconEmoji} ${label}:</span> <span class="trait-value">${escapeHtml(value) || '?'}</span></div>`;
+  if (isBlankDetail(value)) return '';
+  return `<div class="trait-row"><span class="trait-label">${iconEmoji} ${label}:</span> <span class="trait-value">${escapeHtml(value)}</span></div>`;
 }
 function buildDetailsBlockHtml(l) {
   if (l.category === 'SUP') {
@@ -614,7 +619,7 @@ function buildListingPageHtml(l) {
       </div>
     </div>
     <h1>${escapeHtml(l.title)}</h1>
-    <div class="lp-meta">${l.category === 'SUP' ? conditionLabel(l.condition) : `${escapeHtml(l.breed)} ${l.sex ? '· ' + escapeHtml(l.sex) : ''}`} · ${escapeHtml(l.city)}, ${escapeHtml(l.state)}</div>
+    <div class="lp-meta">${l.category === 'SUP' ? conditionLabel(l.condition) : `${escapeHtml(l.breed)} ${isBlankDetail(l.sex) ? '' : '· ' + escapeHtml(l.sex)}`} · ${escapeHtml(l.city)}, ${escapeHtml(l.state)}</div>
     ${permitLine}
     <div class="lp-photo" id="lp-main-photo">
       ${postTimeBadgeHtml(l.createdAt)}
@@ -632,6 +637,7 @@ function buildListingPageHtml(l) {
     ${contactBoxHtml}
     ${l.postedByMe ? '' : `<button class="secondary alert-cta-btn" id="alert-cta-btn" style="width:100%;">${statIconSvg(BELL_ICON_PATH, 14)} Get alerts for listings like this</button>`}
     <div class="safety-note">Roost doesn't verify sellers or handle payments. Meet in person before any money changes hands, and never wire funds or pay with gift cards.</div>
+    <div id="similar-listings" data-listing-id="${l.id}"></div>
     ${l.postedByMe ? `<div class="modal-actions"><button class="secondary" id="detail-edit-btn" style="width:100%;">Edit this listing</button></div>` : ''}
     ${isAdmin() ? `<div class="modal-actions"><button class="secondary" id="modal-admin-remove" style="color:var(--rust-dark);border-color:var(--rust);">Remove listing</button>${l.seller && !l.postedByMe ? `<button class="secondary" id="modal-admin-ban" style="color:var(--rust-dark);border-color:var(--rust);">Ban seller</button>` : ''}</div>` : ''}
     <button class="report-link" id="report-btn">Report this listing</button>
@@ -699,14 +705,108 @@ function wireListingPageHandlers(l, id) {
       }
     });
   }
+  const pagePhotos = (Array.isArray(l.photos) && l.photos.length > 0)
+    ? l.photos
+    : ((l.photoFull || l.photoUrl) ? [{ thumb: l.photoUrl, full: l.photoFull || l.photoUrl }] : []);
+  let shownPhotoIndex = 0;
   document.querySelectorAll('.lp-thumb-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const mainImg = document.getElementById('lp-main-img');
       if (mainImg) mainImg.src = btn.dataset.full;
+      shownPhotoIndex = Number(btn.dataset.index) || 0;
       document.querySelectorAll('.lp-thumb-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
     });
   });
+  // Tap the big photo to see it full-screen (swipe or use the arrows to move between photos).
+  const mainPhoto = document.getElementById('lp-main-photo');
+  if (mainPhoto && pagePhotos.length > 0 && document.getElementById('lp-main-img')) {
+    mainPhoto.classList.add('zoomable');
+    mainPhoto.addEventListener('click', () => openPhotoViewer(pagePhotos.map(p => p.full), shownPhotoIndex));
+  }
+  loadSimilarListings(id, l.category);
+}
+
+// "More like this" row at the bottom of a listing page.
+async function loadSimilarListings(id, category) {
+  const holder = document.getElementById('similar-listings');
+  if (!holder) return;
+  try {
+    const data = await api('/listings/' + id + '/similar');
+    const items = data.listings || [];
+    if (items.length === 0) return;
+    if (!document.getElementById('similar-listings') || String(holder.dataset.listingId) !== String(id)) return; // they've moved on
+    holder.innerHTML = `
+      <div class="rs-title" style="margin-top:22px;">${category === 'SUP' ? 'More supplies like this' : 'More birds like this'}</div>
+      <div class="rs-strip">${items.map(it => {
+        const c = catInfo(it.category);
+        return `<a class="rs-card" href="/listing/${it.id}" data-id="${it.id}">
+          <div class="rs-thumb">${it.photoUrl ? `<img loading="lazy" decoding="async" src="${escapeAttr(it.photoUrl)}" alt="">` : c.icon}</div>
+          <div class="rs-body">
+            <div class="rs-name">${escapeHtml(it.title)}</div>
+            <div class="rs-price">${formatPriceDisplay(it)}</div>
+            <div class="rs-when">${escapeHtml(it.city)}, ${escapeHtml(it.state)}</div>
+          </div>
+        </a>`;
+      }).join('')}</div>`;
+    holder.querySelectorAll('.rs-card').forEach(card => {
+      card.addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+        e.preventDefault();
+        openDetail(card.dataset.id);
+        window.scrollTo(0, 0);
+      });
+    });
+  } catch (e) { /* a missing "more like this" row isn't worth an error message */ }
+}
+
+// Full-screen photo viewer: swipe on a phone, arrow keys or buttons on a computer, Esc or tap outside to close.
+function openPhotoViewer(urls, startIndex) {
+  if (!urls || urls.length === 0 || document.getElementById('photo-viewer')) return;
+  let i = Math.min(Math.max(startIndex || 0, 0), urls.length - 1);
+  const el = document.createElement('div');
+  el.id = 'photo-viewer';
+  el.className = 'photo-viewer';
+  el.innerHTML = `
+    <button class="pv-close" aria-label="Close">✕</button>
+    ${urls.length > 1 ? '<button class="pv-nav pv-prev" aria-label="Previous photo">‹</button><button class="pv-nav pv-next" aria-label="Next photo">›</button>' : ''}
+    <img class="pv-img" alt="">
+    ${urls.length > 1 ? '<div class="pv-count"></div>' : ''}`;
+  document.body.appendChild(el);
+  document.documentElement.style.overflow = 'hidden';
+  const img = el.querySelector('.pv-img');
+  const count = el.querySelector('.pv-count');
+  const show = (n) => {
+    i = (n + urls.length) % urls.length;
+    img.src = urls[i];
+    if (count) count.textContent = `${i + 1} / ${urls.length}`;
+  };
+  const close = () => {
+    document.removeEventListener('keydown', onKey);
+    document.documentElement.style.overflow = '';
+    el.remove();
+  };
+  const onKey = (e) => {
+    if (e.key === 'Escape') close();
+    else if (e.key === 'ArrowRight' && urls.length > 1) show(i + 1);
+    else if (e.key === 'ArrowLeft' && urls.length > 1) show(i - 1);
+  };
+  document.addEventListener('keydown', onKey);
+  el.querySelector('.pv-close').addEventListener('click', close);
+  el.addEventListener('click', (e) => { if (e.target === el) close(); });
+  if (urls.length > 1) {
+    el.querySelector('.pv-prev').addEventListener('click', (e) => { e.stopPropagation(); show(i - 1); });
+    el.querySelector('.pv-next').addEventListener('click', (e) => { e.stopPropagation(); show(i + 1); });
+  }
+  let startX = null;
+  el.addEventListener('touchstart', (e) => { startX = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+  el.addEventListener('touchend', (e) => {
+    if (startX === null || urls.length < 2) return;
+    const dx = e.changedTouches[0].clientX - startX;
+    if (Math.abs(dx) > 50) show(dx < 0 ? i + 1 : i - 1);
+    startX = null;
+  });
+  show(i);
 }
 
 async function shareListing(id, title) {

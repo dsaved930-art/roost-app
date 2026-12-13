@@ -349,6 +349,32 @@ router.post('/:id/boost/acknowledge-result', requireAuth, async (req, res) => {
   }
 });
 
+// A few other live listings in the same category, nearest to this one first — shown at the bottom of
+// a listing page so a visitor whose bird isn't quite right has somewhere to go next.
+router.get('/:id/similar', async (req, res) => {
+  try {
+    const base = await pool.query('SELECT category, lat, lon FROM listings WHERE id = $1', [req.params.id]);
+    if (base.rows.length === 0) return res.json({ listings: [] });
+    const b = base.rows[0];
+    const result = await pool.query(
+      `SELECT l.id, l.title, l.category, l.free, l.price, l.price_type AS "priceType", l.city, l.state,
+              ${thumbUrlSql('l.id', 'l.photo_thumb')} AS "photoUrl"
+       FROM listings l
+       WHERE l.status = 'active' AND l.id <> $1::int AND l.category = $2
+       ORDER BY
+         CASE WHEN $3::float8 IS NULL OR l.lat IS NULL THEN 1 ELSE 0 END,
+         ((l.lat::float8 - $3::float8)^2 + ((l.lon::float8 - $4::float8) * cos(radians($3::float8)))^2) ASC,
+         l.created_at DESC
+       LIMIT 4`,
+      [req.params.id, b.category, b.lat, b.lon]
+    );
+    res.json({ listings: result.rows });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'Could not load similar listings.' });
+  }
+});
+
 // Detail — contact info is only attached to the response if the request is authenticated.
 // This is the real version of the "sign in to see contact info" gate: enforced by the
 // server deciding what to send, not by the browser deciding what to show.
