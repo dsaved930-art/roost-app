@@ -71,9 +71,9 @@ function requireAuth(req, res, next) {
   next();
 }
 
-const VERIFY_EMAIL_MESSAGE = 'Please confirm your email address first. We sent you a link, and you can ask for another one.';
+const VERIFY_EMAIL_MESSAGE = 'Please confirm your email address before posting a listing. We sent you a link, and you can ask for another one.';
 
-// To post a listing or send a message, the signed-in person must have clicked the link in their
+// To post a listing, the signed-in person must have clicked the link in their
 // confirmation email. Slows down people who sign up with made-up addresses. Admins are exempt.
 async function requireVerifiedEmail(req, res, next) {
   if (!req.user) return res.status(401).json({ error: 'Please sign in first.' });

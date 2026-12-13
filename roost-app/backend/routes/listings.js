@@ -743,7 +743,7 @@ router.get('/:id/buyers', requireAuth, async (req, res) => {
 
 // Start (or continue) a conversation about this listing. Requires sign-in —
 // this is the messaging equivalent of the old "reveal contact info" gate.
-router.post('/:id/message', requireAuth, requireVerifiedEmail, async (req, res) => {
+router.post('/:id/message', requireAuth, async (req, res) => {
   try {
     const body = String((req.body && req.body.body) || '').trim();
     if (!body) return res.status(400).json({ error: 'Message cannot be empty.' });

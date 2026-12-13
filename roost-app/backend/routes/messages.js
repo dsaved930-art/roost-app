@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../db');
-const { requireAuth, requireVerifiedEmail } = require('../middleware/auth');
+const { requireAuth } = require('../middleware/auth');
 const { sendNewMessageEmail } = require('../utils/messageNotify');
 const { containsUrl } = require('../utils/linkDetection');
 const { thumbUrlSql } = require('../utils/photoUrls');
@@ -164,7 +164,7 @@ router.get('/:id/messages', requireAuth, async (req, res) => {
 });
 
 // Reply within an existing conversation.
-router.post('/:id/messages', requireAuth, requireVerifiedEmail, async (req, res) => {
+router.post('/:id/messages', requireAuth, async (req, res) => {
   try {
     const conv = await assertParticipant(req.params.id, req.user.id);
     if (!conv) return res.status(404).json({ error: 'Conversation not found.' });

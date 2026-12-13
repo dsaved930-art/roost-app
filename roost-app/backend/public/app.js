@@ -195,8 +195,8 @@ function escapeHtml(s) { return (s || '').replace(/[&<>"']/g, m => ({ '&': '&amp
 // rather than mangling it.
 function formatPhoneDisplay(raw) {
   const digits = String(raw || '').replace(/\D/g, '');
-  if (digits.length === 10) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
-  if (digits.length === 11 && digits[0] === '1') return `${digits.slice(1, 4)}-${digits.slice(4, 7)}-${digits.slice(7)}`;
+  if (digits.length === 10) return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+  if (digits.length === 11 && digits[0] === '1') return `(${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`;
   return raw || '';
 }
 function phoneDigitsForTel(raw) {
@@ -1007,16 +1007,11 @@ function setLocationIndicator() {
   const text = document.getElementById('location-indicator-text');
   if (activeLocation) { text.textContent = `${activeLocation.text} · ${activeLocation.radius} mi`; el.classList.remove('unset'); }
   else { text.textContent = 'Choose a location'; el.classList.add('unset'); }
-  // Same location, shown above the listings as "Lodi, California" so it's obvious what's being searched.
+  // Same location, shown above the listings (e.g. "Lodi, CA") so it's obvious what's being searched.
   const chip = document.getElementById('results-loc-btn');
-  document.getElementById('results-loc-text').textContent = activeLocation ? locationFullName(activeLocation.text) : 'Choose location';
+  document.getElementById('results-loc-text').textContent = activeLocation ? activeLocation.text : 'Choose location';
   chip.classList.toggle('unset', !activeLocation);
   chip.title = activeLocation ? 'Searching within ' + activeLocation.radius + ' mi - tap to change' : 'Choose a location';
-}
-const STATE_NAMES = {AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'District of Columbia',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming'};
-function locationFullName(text) {
-  const m = String(text || '').match(/^(.*?),\s*([A-Za-z]{2})$/);
-  return m && STATE_NAMES[m[2].toUpperCase()] ? m[1].trim() + ', ' + STATE_NAMES[m[2].toUpperCase()] : text;
 }
 document.getElementById('results-loc-btn').addEventListener('click', () => document.getElementById('location-indicator').click());
 
@@ -2221,7 +2216,7 @@ function showVerifyPrompt(serverMessage) {
   verifyPromptMessage = serverMessage || verifyPromptMessage;
   const email = currentUser ? currentUser.email : 'your email';
   document.getElementById('verify-text').textContent =
-    `To post a listing or send a message, please confirm ${email}. Open the email we sent you and click the link, then come back and try again.`;
+    `To post a listing, please confirm ${email}. Open the email we sent you, tap the Confirm button, then come back and try again.`;
   document.getElementById('verify-overlay').classList.add('show');
 }
 function closeVerifyPrompt() { document.getElementById('verify-overlay').classList.remove('show'); }
@@ -2258,6 +2253,18 @@ document.getElementById('verify-reminders-btn').addEventListener('click', async 
     btn.disabled = false;
   }
 });
+
+// Landing back from the confirmation email (/?verify=success): say so, then tidy the address bar.
+(function () {
+  const params = new URLSearchParams(location.search);
+  const result = params.get('verify');
+  if (!result) return;
+  params.delete('verify');
+  history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : '') + location.hash);
+  setTimeout(() => showToast(result === 'success'
+    ? '✓ Email confirmed — you can post a listing now.'
+    : 'That confirmation link has expired. Tap Post a bird to get a new one.'), 600);
+})();
 
 // ---- Contact support ----
 let supportListingId = null;
