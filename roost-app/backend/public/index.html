@@ -60,17 +60,23 @@
       </div>
       <div>
         <h1>Roost</h1>
-        <small>A marketplace for bird lovers</small>
+        <small><span class="tag-full">A marketplace for bird lovers</span><span class="tag-short">Birds for sale</span></small>
       </div>
     </a>
-    <nav class="tabs">
+    <nav class="tabs" id="main-tabs">
       <button id="tab-browse" class="active">Browse</button>
       <button id="tab-post">Post a bird</button>
       <button id="tab-mylistings" style="display:none;">My Listings</button>
       <button id="tab-saved" style="display:none;">Saved</button>
       <button id="tab-messages" style="display:none;position:relative;">Messages<span class="msg-badge" id="msg-badge" style="display:none;"></span></button>
+      <button id="tab-logout" class="tab-logout">Log out</button>
     </nav>
     <div class="auth-area" id="auth-area"></div>
+    <button type="button" class="more-btn" id="more-btn" aria-expanded="false" aria-controls="main-tabs">
+      More
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      <span class="more-dot" id="more-dot" style="display:none;"></span>
+    </button>
   </div>
 </header>
 
@@ -149,7 +155,13 @@
         Filters
         <span class="filter-badge" id="filter-badge" style="display:none;"></span>
       </button>
-      <div class="count-line" id="count-line"></div>
+      <div class="results-bar">
+        <div class="count-line" id="count-line"></div>
+        <button type="button" class="results-loc unset" id="results-loc-btn" aria-label="Change location">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+          <span id="results-loc-text">Choose location</span>
+        </button>
+      </div>
       <div class="grid" id="listings-grid"></div>
     </div>
   </div>

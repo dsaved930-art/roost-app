@@ -8,6 +8,7 @@ const { sendPasswordResetEmail } = require('../utils/passwordReset');
 const { requireAuth } = require('../middleware/auth');
 const { makeGuard } = require('../utils/rateLimit');
 
+const { canonicalEmail } = require('../utils/emailCanonical');
 function normalizeEmail(e) { return String(e || '').trim().toLowerCase(); }
 function isValidEmail(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); }
 
@@ -69,6 +70,10 @@ router.post('/signup', signupGuard.middleware, async (req, res) => {
       );
       user = updated.rows[0];
     } else {
+      // A banned person can't come back by tweaking the address (name+2@gmail.com, n.ame@gmail.com).
+      const bannedRows = await pool.query('SELECT email FROM users WHERE banned_at IS NOT NULL');
+      const wanted = canonicalEmail(email);
+      if (bannedRows.rows.some(r => canonicalEmail(r.email) === wanted)) return res.status(403).json({ error: BANNED_MESSAGE });
       const hash = await hashPassword(password);
       const inserted = await pool.query(
         'INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $4) RETURNING *',

@@ -1003,7 +1003,30 @@ function setLocationIndicator() {
   const text = document.getElementById('location-indicator-text');
   if (activeLocation) { text.textContent = `${activeLocation.text} · ${activeLocation.radius} mi`; el.classList.remove('unset'); }
   else { text.textContent = 'Choose a location'; el.classList.add('unset'); }
+  // Same location, shown above the listings as "Lodi, California" so it's obvious what's being searched.
+  const chip = document.getElementById('results-loc-btn');
+  document.getElementById('results-loc-text').textContent = activeLocation ? locationFullName(activeLocation.text) : 'Choose location';
+  chip.classList.toggle('unset', !activeLocation);
+  chip.title = activeLocation ? 'Searching within ' + activeLocation.radius + ' mi - tap to change' : 'Choose a location';
 }
+const STATE_NAMES = {AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'District of Columbia',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming'};
+function locationFullName(text) {
+  const m = String(text || '').match(/^(.*?),\s*([A-Za-z]{2})$/);
+  return m && STATE_NAMES[m[2].toUpperCase()] ? m[1].trim() + ', ' + STATE_NAMES[m[2].toUpperCase()] : text;
+}
+document.getElementById('results-loc-btn').addEventListener('click', () => document.getElementById('location-indicator').click());
+
+// Phones: the tab bar lives behind a "More" button instead of taking up the top of the page.
+(function () {
+  const nav = document.getElementById('main-tabs');
+  const btn = document.getElementById('more-btn');
+  const setOpen = (open) => { nav.classList.toggle('open', open); btn.setAttribute('aria-expanded', open ? 'true' : 'false'); };
+  btn.addEventListener('click', (e) => { e.stopPropagation(); setOpen(!nav.classList.contains('open')); });
+  nav.addEventListener('click', () => setOpen(false));
+  document.addEventListener('click', (e) => { if (!nav.contains(e.target) && e.target !== btn) setOpen(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+  document.getElementById('tab-logout').addEventListener('click', () => logout());
+})();
 document.getElementById('apply-location').addEventListener('click', async () => {
   // Google's autocomplete fills this field as "City, State, USA" — strip
   // the trailing country so downstream geocoding and text-matching both
@@ -1401,6 +1424,14 @@ document.getElementById('submit-listing').addEventListener('click', async () => 
   if (!body.free && (!body.price || Number(body.price) < 0)) {
     problems.push({ fieldId: 'f-price', message: 'Enter a price, or check "free to a good home" below.' });
   }
+  if (body.contactValue) {
+    if (body.contactMethod === 'Phone') {
+      const digits = body.contactValue.replace(/\D/g, '');
+      if (!(digits.length === 10 || (digits.length === 11 && digits[0] === '1'))) problems.push({ fieldId: 'f-contact-value', message: 'Enter a full 10-digit phone number, like (555) 555-0100.' });
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(body.contactValue)) {
+      problems.push({ fieldId: 'f-contact-value', message: 'Enter a full email address, like you@email.com.' });
+    }
+  }
   if (!body.city) problems.push({ fieldId: 'f-city', message: 'Please enter a city.' });
   if (!body.state) problems.push({ fieldId: 'f-state', message: 'Please enter a state.' });
   if (!body.description) problems.push({ fieldId: 'f-desc', message: 'Please add a description.' });
@@ -1657,13 +1688,15 @@ function onAuthSuccess() {
 
 function updateAuthArea() {
   updateModLinkVisibility();
+  document.body.dataset.auth = currentUser ? 'in' : 'out';
+  if (!currentUser) document.getElementById('more-dot').style.display = 'none';
   const area = document.getElementById('auth-area');
   const messagesTab = document.getElementById('tab-messages');
   const alertsBtn = document.getElementById('alerts-btn');
   const myListingsTab = document.getElementById('tab-mylistings');
   const savedTab = document.getElementById('tab-saved');
   if (!currentUser) {
-    area.innerHTML = `<button id="signin-btn">Sign in</button><button class="primary" id="signup-btn">Create account</button>`;
+    area.innerHTML = `<button id="signin-btn">Sign in</button><button class="primary" id="signup-btn"><span class="long">Create account</span><span class="short">Sign up</span></button>`;
     document.getElementById('signin-btn').addEventListener('click', () => openAuthModal('login'));
     document.getElementById('signup-btn').addEventListener('click', () => openAuthModal('signup'));
     messagesTab.style.display = 'none';
@@ -2284,6 +2317,7 @@ async function refreshUnreadBadge() {
     const badge = document.getElementById('msg-badge');
     if (data.count > 0) { badge.style.display = 'flex'; badge.textContent = data.count > 99 ? '99+' : data.count; }
     else { badge.style.display = 'none'; }
+    document.getElementById('more-dot').style.display = data.count > 0 ? 'block' : 'none';
   } catch (e) { /* not signed in or transient error — ignore */ }
 }
 // Simple polling since this app doesn't have a live socket connection yet.

@@ -7,6 +7,7 @@ const { sendNewMessageEmail } = require('../utils/messageNotify');
 const { containsUrl } = require('../utils/linkDetection');
 const { publicDisplayName } = require('../utils/displayName');
 const { thumbUrlSql } = require('../utils/photoUrls');
+const { validateContact } = require('../utils/contactValidation');
 const { geocodeCityState } = require('../utils/geocode');
 const { stripe, stripeConfigured } = require('../utils/stripe');
 const { BOOST_FREE_TRIAL, BOOST_PRICE_CENTS, BOOST_DURATION_HOURS, BOOST_CHECKOUT_LOCK_MINUTES } = require('../config/boost');
@@ -403,14 +404,16 @@ router.get('/:id', async (req, res) => {
       createdAt: l.created_at, reportCount: reportsResult.rows[0].count,
       sold: l.status === 'sold', status: l.status, soldAt: l.sold_at, shippingAvailable: l.shipping_available,
       contactLocked: !req.user,
-      hasContact: !!(l.contact_value && String(l.contact_value).trim()),
+      hasContact: !!(l.contact_value && String(l.contact_value).trim()) && !validateContact(l.contact_method, l.contact_value),
       postedByMe: !!(req.user && l.posted_by === req.user.id),
       savedByMe,
       seller
     };
     if (req.user) {
+      // Older listings may hold junk like "David123" — don't show it as if it were a real contact.
+      const contactOk = !validateContact(l.contact_method, l.contact_value);
       payload.contactMethod = l.contact_method;
-      payload.contactValue = l.contact_value;
+      payload.contactValue = contactOk ? l.contact_value : '';
       payload.posterName = l.poster_name;
     }
     res.json({ listing: payload });
@@ -466,6 +469,8 @@ router.post('/', requireAuth, async (req, res) => {
     // Contact details are optional now — buyers can always use in-app messaging.
     const contactMethod = b.contactMethod === 'Phone' ? 'Phone' : 'Email';
     const contactValue = String(b.contactValue || '').trim();
+    const contactErr = validateContact(contactMethod, contactValue);
+    if (contactErr) return res.status(400).json({ error: contactErr });
 
     // Tri-state fields (yes/no/unknown) — anything unrecognized quietly falls
     // back to 'unknown' rather than erroring, since this is optional metadata.
@@ -579,6 +584,8 @@ router.put('/:id', requireAuth, async (req, res) => {
     // Contact details are optional now — buyers can always use in-app messaging.
     const contactMethod = b.contactMethod === 'Phone' ? 'Phone' : 'Email';
     const contactValue = String(b.contactValue || '').trim();
+    const contactErr = validateContact(contactMethod, contactValue);
+    if (contactErr) return res.status(400).json({ error: contactErr });
     const VALID_TRISTATE = ['yes', 'no', 'unknown'];
     const dnaSexed = VALID_TRISTATE.includes(b.dnaSexed) ? b.dnaSexed : 'unknown';
     const handTame = VALID_TRISTATE.includes(b.handTame) ? b.handTame : 'unknown';

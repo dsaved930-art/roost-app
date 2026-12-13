@@ -89,7 +89,17 @@
   .chip.active{background:var(--canvas);font-weight:700;}
   .chip .dot{width:10px;height:10px;border-radius:50%;flex:0 0 auto;display:inline-block;}
 
-  .count-line{font-size:13px;color:var(--muted);margin:0 0 14px;font-family:'IBM Plex Mono',monospace;}
+  .count-line{font-size:13px;color:var(--muted);margin:0;font-family:'IBM Plex Mono',monospace;}
+  .results-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;}
+  .results-loc{display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:62%;background:none;border:none;padding:4px 2px;cursor:pointer;font-family:'Public Sans',sans-serif;font-size:13px;font-weight:600;color:var(--ink);}
+  .results-loc svg{width:16px;height:16px;flex:0 0 auto;color:var(--rust);}
+  .results-loc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .results-loc:hover span{text-decoration:underline;}
+  .results-loc.unset{color:var(--muted);font-weight:500;}
+  /* Header: the "More" menu is phone-only, and phones get a short "Birds for sale" tagline */
+  .more-btn, .tab-logout{display:none;}
+  .tag-short{display:none;}
+  .auth-area .short{display:none;}
   .browse-search-row{display:flex;gap:8px;margin-bottom:14px;}
   .browse-search-row input[type=search]{flex:1;min-width:0;padding:11px 13px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-family:'Public Sans',sans-serif;background:#fff;-webkit-appearance:none;appearance:none;}
   .browse-search-row input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;}
@@ -292,7 +302,26 @@
   @media(max-width:600px){
     .hero h2{font-size:26px;}
     .row2{grid-template-columns:1fr;}
-    .top-inner{flex-direction:column;align-items:flex-start;}
+    .top-inner{flex-direction:row;flex-wrap:nowrap;align-items:center;padding:10px 14px;gap:8px;}
+    .brand{margin-right:auto;min-width:0;gap:8px;}
+    .brand h1{font-size:20px;}
+    .tag-full{display:none;}
+    .tag-short{display:inline;}
+    .auth-area{gap:10px;}
+    .auth-area .greeting-btn{max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;}
+    .auth-area #logout-btn{display:none;}
+    .auth-area button.primary{padding:7px 12px;}
+    .auth-area .long{display:none;}
+    .auth-area .short{display:inline;}
+    .more-btn{display:inline-flex;align-items:center;gap:5px;position:relative;background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-family:'Public Sans',sans-serif;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;flex:0 0 auto;}
+    .more-btn svg{transition:transform .15s;}
+    .more-btn[aria-expanded="true"] svg{transform:rotate(180deg);}
+    .more-dot{position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:var(--rust);border:2px solid #fff;}
+    nav.tabs{display:none;position:absolute;top:100%;right:10px;flex-direction:column;gap:2px;min-width:210px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 12px 32px rgba(28,43,51,.16),0 2px 6px rgba(28,43,51,.08);z-index:70;}
+    nav.tabs.open{display:flex;}
+    nav.tabs button{border-radius:8px;text-align:left;padding:11px 14px;color:var(--ink);justify-content:space-between;align-items:center;}
+    nav.tabs button.active{background:rgba(27,116,228,.1);color:var(--primary);}
+    body[data-auth="in"] .tab-logout{display:flex;color:var(--muted);border-top:1px solid var(--line);border-radius:0 0 8px 8px;margin-top:4px;}
   }
   .auth-modal{max-width:380px;}
   .auth-gate-brand{display:flex;align-items:center;gap:8px;margin-bottom:20px;}
