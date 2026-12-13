@@ -438,11 +438,17 @@
      the list (mobile): hide the compose bar, nothing to reply to yet. */
   #thread-panel.empty .thread-compose{display:none;}
 
-  .seller-compose{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px;}
-  .seller-compose-label{font-size:13px;font-weight:600;color:var(--ink);margin-bottom:8px;}
+  .seller-compose{background:linear-gradient(180deg,#F1F7FE 0%,#FFFFFF 70%);border:1.5px solid rgba(27,116,228,.38);border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:0 6px 20px rgba(27,116,228,.12);}
+  .seller-compose-label{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;color:var(--ink);margin-bottom:12px;}
+  .seller-compose-icon{width:18px;height:18px;flex:0 0 auto;color:var(--primary);}
+  .seller-compose-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
+  .compose-chip{width:auto;flex:0 0 auto;border:1.5px solid #C6DAF3;background:#fff;color:var(--primary-dark);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;font-family:'Public Sans',sans-serif;cursor:pointer;}
+  .compose-chip:hover{background:#E3EEFC;}
+  .compose-chip.active{background:var(--primary);border-color:var(--primary);color:#fff;}
   .seller-compose-row{display:flex;gap:8px;align-items:center;}
-  .seller-compose-row input[type=text]{flex:1;min-width:0;padding:10px 15px;border:1px solid var(--line);border-radius:999px;font-family:'Public Sans',sans-serif;font-size:14px;background:#fff;}
-  .seller-compose-row button{border-radius:999px;padding:9px 22px;flex:0 0 auto;}
+  .seller-compose-row input[type=text]{flex:1;min-width:0;padding:12px 16px;border:1.5px solid #C6DAF3;border-radius:999px;font-family:'Public Sans',sans-serif;font-size:14px;background:#fff;}
+  .seller-compose-row input[type=text]:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 4px rgba(27,116,228,.16);}
+  .seller-compose-row button{border-radius:999px;padding:11px 22px;flex:0 0 auto;font-size:15px;font-weight:600;box-shadow:0 2px 8px rgba(27,116,228,.35);}
 
   @media(max-width:760px){
     .messages-shell{display:block;padding:20px 0 60px;}

@@ -517,6 +517,22 @@ function buildDetailsBlockHtml(l) {
     </div>`;
 }
 
+// One-tap starters for the message box on a listing: label is the button, text is what lands in the box.
+function quickQuestionsFor(category) {
+  if (category === 'SUP') return [
+    { label: 'Still available?', text: 'Hi, is this still available?' },
+    { label: 'More photos?', text: 'Hi, are there more photos?' },
+    { label: 'Can I come see it?', text: 'Hi, can I come see this item?' },
+    { label: 'Can you ship it?', text: 'Hi, can you ship this item?' }
+  ];
+  return [
+    { label: 'Still available?', text: 'Hi! Is this bird still available?' },
+    { label: 'More photos?', text: 'Hi! Are there more photos?' },
+    { label: 'Can I come see it?', text: 'Hi! Can I come see this bird?' },
+    { label: 'Is it tame?', text: 'Hi! Is this bird hand-tame?' }
+  ];
+}
+
 function buildListingPageHtml(l) {
   const c = catInfo(l.category);
   const photos = (Array.isArray(l.photos) && l.photos.length > 0)
@@ -531,7 +547,8 @@ function buildListingPageHtml(l) {
   const defaultComposeText = l.category === 'SUP' ? 'Hi, is this still available?' : 'Hi! Is this bird still available?';
   const sellerComposeHtml = isOwnListing ? '' : `
     <div class="seller-compose" id="seller-compose">
-      <div class="seller-compose-label">Message seller</div>
+      <div class="seller-compose-label"><svg class="seller-compose-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Message seller</div>
+      <div class="seller-compose-chips">${quickQuestionsFor(l.category).map(q => `<button type="button" class="compose-chip" data-text="${escapeAttr(q.text)}">${escapeHtml(q.label)}</button>`).join('')}</div>
       <div class="seller-compose-row">
         <input type="text" id="inline-compose-text" maxlength="2000" value="${escapeAttr(defaultComposeText)}" placeholder="${l.category === 'SUP' ? 'Ask about this item…' : 'Introduce yourself and ask about this bird…'}">
         <button class="primary" id="inline-compose-send">Send</button>
@@ -2403,6 +2420,15 @@ function wireSellerCompose(listingId) {
 
   input.addEventListener('input', () => {
     warnEl.classList.toggle('show', containsScamLanguage(input.value));
+  });
+
+  // Tapping a suggested question drops it into the box, ready to send (or to edit first).
+  document.querySelectorAll('.compose-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      input.value = chip.dataset.text;
+      input.dispatchEvent(new Event('input')); // no focus(): on a phone that would pop the keyboard over the box
+      document.querySelectorAll('.compose-chip').forEach(c => c.classList.toggle('active', c === chip));
+    });
   });
 
   const send = async () => {
