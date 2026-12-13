@@ -461,7 +461,7 @@
   .stars-fg svg{color:var(--gold);}
   .rating-line{display:flex;align-items:center;gap:8px;margin:6px 0 14px;}
   .rating-text{font-size:13px;color:var(--muted);}
-  .seller-link{background:none;border:none;padding:0;cursor:pointer;font-weight:600;color:var(--ink);font-size:14px;text-decoration:none;}
+  .seller-link{background:none;border:none;padding:0;cursor:pointer;font-weight:600;color:var(--ink);font-size:14px;text-decoration:none;display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:'Public Sans',sans-serif;}
   .seller-link:hover{color:var(--primary-dark);text-decoration:underline;}
 
   .star-picker{display:flex;gap:6px;margin-bottom:16px;}

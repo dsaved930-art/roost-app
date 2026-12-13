@@ -540,12 +540,17 @@ function buildListingPageHtml(l) {
       <div id="inline-compose-error" class="auth-error"></div>
     </div>`;
 
-  const sellerLineHtml = l.seller ? `
+  // The seller's name isn't shown to buyers here. What helps a buyer decide is trust: a verified
+  // badge and reviews. Tapping it still opens the seller's page.
+  const sellerHasTrust = !!(l.seller && (l.seller.verified || l.seller.reviewCount > 0));
+  const sellerLineHtml = sellerHasTrust ? `
     <div class="rating-line">
-      <button class="seller-link" id="seller-profile-link" data-seller-id="${l.seller.id}">${escapeHtml(l.seller.name)}${l.seller.verified ? verifiedBadgeHtml('inline') : ''}</button>
-      ${l.seller.reviewCount > 0
-        ? `${starsDisplayHtml(l.seller.avgRating, 13)}<span class="rating-text">${l.seller.avgRating.toFixed(1)} (${l.seller.reviewCount})</span>`
-        : ''}
+      <button class="seller-link" id="seller-profile-link" data-seller-id="${l.seller.id}">
+        ${l.seller.verified ? `${verifiedBadgeHtml('inline')} Verified breeder` : ''}
+        ${l.seller.reviewCount > 0
+          ? `${starsDisplayHtml(l.seller.avgRating, 13)}<span class="rating-text">${l.seller.avgRating.toFixed(1)} (${l.seller.reviewCount})</span>`
+          : ''}
+      </button>
     </div>` : '';
 
   const isPhoneContact = l.contactMethod === 'Phone';
@@ -602,7 +607,10 @@ function buildListingPageHtml(l) {
     <div class="lp-price">${l.status === 'sold' ? '<span class="sold-badge">SOLD</span> ' : l.status === 'pending' ? '<span class="pending-badge">PENDING</span> ' : ''}${formatPriceDisplay(l, 'Free to a good home')}${l.openToTrade ? tradeBadgeHtml() : ''}</div>
     ${sellerLineHtml}
     ${buildDetailsBlockHtml(l)}
-    <div class="lp-desc">${escapeHtml(l.description)}</div>
+    <div class="lp-details">
+      <div class="lp-details-title">Description</div>
+      <div class="lp-desc">${escapeHtml(l.description)}</div>
+    </div>
     ${sellerComposeHtml}
     ${contactBoxHtml}
     ${l.postedByMe ? '' : `<button class="secondary alert-cta-btn" id="alert-cta-btn" style="width:100%;">${statIconSvg(BELL_ICON_PATH, 14)} Get alerts for listings like this</button>`}
