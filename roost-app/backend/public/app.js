@@ -144,7 +144,11 @@ async function toggleSaveListing(id, btn) {
   const nowSaved = btn.dataset.saved !== 'true';
   btn.disabled = true;
   try {
-    await api('/listings/' + id + '/save', { method: nowSaved ? 'POST' : 'DELETE' });
+    const saveResult = await api('/listings/' + id + '/save', { method: nowSaved ? 'POST' : 'DELETE' });
+    if (nowSaved && saveResult && saveResult.alertCreated) {
+      showToast("Saved. We'll also email you when similar listings are posted.");
+      refreshAlertsBadge();
+    }
     // Unsaving from the Saved view itself: the card no longer belongs there,
     // so drop it instead of leaving a stale "saved" card showing unsaved.
     if (!nowSaved && btn.closest('#saved-grid')) {

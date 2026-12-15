@@ -154,13 +154,41 @@ router.get('/saved', requireAuth, async (req, res) => {
 
 router.post('/:id/save', requireAuth, async (req, res) => {
   try {
-    const listingCheck = await pool.query('SELECT id FROM listings WHERE id = $1', [req.params.id]);
+    const listingCheck = await pool.query('SELECT id, category, breed, posted_by FROM listings WHERE id = $1', [req.params.id]);
     if (listingCheck.rows.length === 0) return res.status(404).json({ error: 'Listing not found.' });
     await pool.query(
       'INSERT INTO saved_listings (user_id, listing_id) VALUES ($1, $2) ON CONFLICT (user_id, listing_id) DO NOTHING',
       [req.user.id, req.params.id]
     );
-    res.json({ ok: true });
+
+    // Saving a bird also turns on email alerts for similar listings (same category + breed).
+    // Best effort: a problem here must never make the save itself fail.
+    let alertCreated = false;
+    try {
+      const l = listingCheck.rows[0];
+      if (l.posted_by !== req.user.id) {
+        const breed = l.breed && String(l.breed).trim() ? String(l.breed).trim() : null;
+        const existing = await pool.query(
+          `SELECT 1 FROM saved_searches
+           WHERE user_id = $1 AND category = $2 AND query IS NOT DISTINCT FROM $3
+             AND price_min IS NULL AND price_max IS NULL AND location_text IS NULL AND trade_only = FALSE
+           LIMIT 1`,
+          [req.user.id, l.category, breed]
+        );
+        const count = await pool.query('SELECT COUNT(*)::int AS count FROM saved_searches WHERE user_id = $1', [req.user.id]);
+        if (existing.rows.length === 0 && count.rows[0].count < 20) {
+          const label = { FIN: 'Finches & canaries', PAR: 'Parrots', POU: 'Poultry & gamebirds', DOV: 'Pigeons & doves', WTF: 'Waterfowl', RAP: 'Birds of prey', SFT: 'Softbills', OTH: 'Other birds', SUP: 'Supplies' }[l.category] || 'Similar listings';
+          await pool.query(
+            `INSERT INTO saved_searches (user_id, name, category, query, email_alerts) VALUES ($1,$2,$3,$4,TRUE)`,
+            [req.user.id, (breed || label) + ' alerts', l.category, breed]
+          );
+          alertCreated = true;
+        }
+      }
+    } catch (e) {
+      console.error('Auto-alert on save failed:', e);
+    }
+    res.json({ ok: true, alertCreated });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: 'Could not save that listing.' });
