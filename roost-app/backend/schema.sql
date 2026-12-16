@@ -280,3 +280,11 @@ CREATE TABLE IF NOT EXISTS support_requests (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_support_requests_created ON support_requests (created_at DESC);
+
+-- "Is this still available?" checks (services/staleListings.js) and the review invitation.
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS confirmed_available_at TIMESTAMPTZ;  -- last time the seller showed it's current; NULL = use created_at
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS stale_reminder_sent_at TIMESTAMPTZ;
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS stale_admin_notified_at TIMESTAMPTZ;
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS stale_token TEXT;                    -- secret in the emailed link
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS review_invite_sent_to INTEGER;       -- buyer already emailed for this listing
+CREATE INDEX IF NOT EXISTS idx_listings_stale_token ON listings (stale_token) WHERE stale_token IS NOT NULL;

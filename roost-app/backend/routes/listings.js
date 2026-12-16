@@ -7,6 +7,7 @@ const { sendNewMessageEmail } = require('../utils/messageNotify');
 const { containsUrl } = require('../utils/linkDetection');
 const { publicDisplayName } = require('../utils/displayName');
 const { thumbUrlSql } = require('../utils/photoUrls');
+const { markStillAvailable, inviteBuyerToReview } = require('../services/listingStatus');
 const { validateContact } = require('../utils/contactValidation');
 const { geocodeCityState } = require('../utils/geocode');
 const { stripe, stripeConfigured } = require('../utils/stripe');
@@ -100,6 +101,7 @@ router.get('/mine', requireAuth, async (req, res) => {
               l.boost_save_count_at_start AS "boostSaveCountAtStart",
               l.boost_conversation_count_at_start AS "boostConversationCountAtStart",
               l.boost_result_acknowledged AS "boostResultAcknowledged",
+              (l.status <> 'sold' AND COALESCE(l.confirmed_available_at, l.created_at) < now() - interval '14 days') AS "needsConfirm",
               (SELECT COUNT(DISTINCT buyer_id)::int FROM conversations WHERE listing_id = l.id) AS "conversationCount",
               (SELECT COUNT(*)::int FROM saved_search_matches WHERE listing_id = l.id) AS "alertMatches",
               (SELECT COUNT(*)::int FROM saved_listings WHERE listing_id = l.id) AS "saveCount"
@@ -674,6 +676,7 @@ router.put('/:id', requireAuth, async (req, res) => {
     }
 
     res.json({ id: listing.id });
+    markStillAvailable(req.params.id).catch(err => console.error('Could not reset the availability check:', err.message));
 
     if (contactMethod === 'Phone' && contactValue) {
       pool.query('UPDATE users SET phone = $1 WHERE id = $2', [contactValue, req.user.id])
@@ -768,6 +771,26 @@ router.patch('/:id', requireAuth, async (req, res) => {
     } else {
       await pool.query('UPDATE listings SET status = $1, sold = FALSE, sold_at = NULL, sold_to_user_id = NULL WHERE id = $2', [req.body.status, req.params.id]);
     }
+    if (req.body.status === 'sold') {
+      if (req.body.soldToUserId) inviteBuyerToReview(req.params.id).catch(err => console.error('Review invite failed:', err.message));
+    } else {
+      await markStillAvailable(req.params.id);
+    }
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'Could not update that listing.' });
+  }
+});
+
+// "Still available" button in My Listings — same effect as answering the reminder email.
+router.post('/:id/confirm-available', requireAuth, async (req, res) => {
+  try {
+    const check = await pool.query('SELECT posted_by, status FROM listings WHERE id = $1', [req.params.id]);
+    if (check.rows.length === 0) return res.status(404).json({ error: 'Listing not found.' });
+    if (check.rows[0].posted_by !== req.user.id) return res.status(403).json({ error: 'You can only update your own listings.' });
+    if (check.rows[0].status === 'sold') return res.status(400).json({ error: 'This listing is marked sold.' });
+    await markStillAvailable(req.params.id);
     res.json({ ok: true });
   } catch (e) {
     console.error(e);

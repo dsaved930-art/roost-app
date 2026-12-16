@@ -3002,6 +3002,7 @@ async function loadMyListings() {
           ${boostSectionHtml}
         </div>
         <div class="myl-actions">
+          ${l.needsConfirm ? `<button class="primary myl-confirm" data-id="${l.id}">Still available</button>` : ''}
           <select class="myl-status-select" data-id="${l.id}">
             <option value="active" ${l.status === 'active' ? 'selected' : ''}>Active</option>
             <option value="pending" ${l.status === 'pending' ? 'selected' : ''}>Pending (deposit)</option>
@@ -3021,6 +3022,20 @@ async function loadMyListings() {
     });
     listEl.querySelectorAll('.myl-boost-end-btn').forEach(btn => {
       btn.addEventListener('click', (e) => { e.stopPropagation(); endBoostEarly(btn.dataset.id); });
+    });
+    listEl.querySelectorAll('.myl-confirm').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        btn.disabled = true;
+        try {
+          await api('/listings/' + btn.dataset.id + '/confirm-available', { method: 'POST' });
+          showToast("Thanks — it's marked as still available.");
+          btn.remove();
+        } catch (err) {
+          showToast((err.data && err.data.error) || 'Could not update that listing.');
+          btn.disabled = false;
+        }
+      });
     });
     startBoostCountdowns();
     const justCompleted = listings.find(l => l.boostJustCompleted);
@@ -3182,7 +3197,7 @@ async function updateListingStatus(id, status, soldToUserId) {
   try {
     await api('/listings/' + id, { method: 'PATCH', body: JSON.stringify({ status, soldToUserId: soldToUserId || null }) });
     const messages = { active: 'Marked as active.', pending: 'Marked as pending — still visible to buyers, flagged as a deal in progress.', sold: 'Marked as sold.' };
-    showToast(messages[status] || 'Listing updated.');
+    showToast(status === 'sold' && soldToUserId ? "Marked as sold. We'll ask the buyer to leave you a review." : (messages[status] || 'Listing updated.'));
     loadMyListings();
   } catch (e) {
     showToast((e.data && e.data.error) || 'Could not update that listing.');

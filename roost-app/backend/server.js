@@ -28,6 +28,9 @@ app.use('/api/stats', require('./routes/stats'));
 app.use('/api/support', require('./routes/support'));
 app.use('/api/geocode', require('./routes/geocode'));
 
+// The one-tap page behind the "is this still available?" email.
+app.use('/listing-check', require('./routes/listingCheck'));
+
 // A Google Maps/Places browser API key is meant to be public — real
 // security comes from restricting it (by domain and by which APIs it can
 // call) in Google Cloud Console, not from hiding it. Returns null if it
@@ -53,9 +56,12 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(frontendDir, 'index.html'));
 });
 
+const { startStaleListingChecks } = require('./services/staleListings');
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`Roost backend running on port ${PORT}`);
+  startStaleListingChecks();
   if (!process.env.DATABASE_URL) console.warn('WARNING: DATABASE_URL is not set.');
   if (!process.env.JWT_SECRET) console.warn('WARNING: JWT_SECRET is not set — sessions will not work correctly.');
 });
