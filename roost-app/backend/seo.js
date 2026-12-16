@@ -85,6 +85,8 @@ function staticListingHtml(l) {
 
 async function renderListingPage(req, res) {
   const id = req.params.id;
+  // Listing ids are numbers. Anything else (a stray file request, a bot probing) is simply not found.
+  if (!/^\d{1,9}$/.test(id)) return res.status(404).type('txt').send('Not found');
   try {
     const result = await pool.query('SELECT * FROM listings WHERE id = $1', [id]);
     if (result.rows.length === 0) {
