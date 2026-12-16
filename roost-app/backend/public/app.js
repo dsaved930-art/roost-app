@@ -427,7 +427,8 @@ function applyFilters() {
 function listingCardHtml(l) {
   const c = catInfo(l.category);
   const isSupplies = l.category === 'SUP';
-  const metaLead = isSupplies ? conditionLabel(l.condition) : `${escapeHtml(l.breed)} · ${escapeHtml(l.age || 'age n/a')}`;
+  // Kept short so cards can be skimmed: no breed or age here, those are on the listing page.
+  const metaLead = isSupplies ? `${conditionLabel(l.condition)} · ` : '';
   return `
     <a class="card" href="/listing/${l.id}" data-id="${l.id}">
       ${l.free ? '<div class="free-ribbon">FREE</div>' : ''}
@@ -439,7 +440,7 @@ function listingCardHtml(l) {
       </div>
       <div class="card-body">
         <div class="card-title-row"><h3>${escapeHtml(l.title)}</h3>${l.sellerVerified ? verifiedBadgeHtml('inline') : ''}</div>
-        <div class="card-meta">${metaLead} · ${escapeHtml(l.city)}, ${escapeHtml(l.state)}${(l._distanceMiles != null) ? ` · <span class="distance-tag">${formatDistance(l._distanceMiles)}</span>` : ''}</div>
+        <div class="card-meta">${metaLead}${escapeHtml(l.city)}, ${escapeHtml(l.state)}${(l._distanceMiles != null) ? ` · <span class="distance-tag">${formatDistance(l._distanceMiles)}</span>` : ''}</div>
         <div class="card-price">${formatPriceDisplay(l)}${l.openToTrade ? tradeBadgeHtml() : ''}</div>
       </div>
     </a>`;
