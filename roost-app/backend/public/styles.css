@@ -666,3 +666,15 @@
    flow with its own default z-index — without this override it can render
    behind the sticky header (z-index:60) or the post form's containers. */
 .pac-container{z-index:200 !important;font-family:'Public Sans',sans-serif !important;}
+
+/* Christmas lights (season switch lives in app.js). The two pseudo-layers are the glows, which take
+   turns fading so the bulbs twinkle. */
+.holiday-lights{display:none;}
+body.holiday .holiday-lights{display:block;position:relative;height:26px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='26'%3E%3Cpath d='M0 3Q20 11 40 3Q60 11 80 3Q100 11 120 3Q140 11 160 3' fill='none' stroke='%232F4F3A' stroke-width='1.5'/%3E%3Cg fill='%232F4F3A'%3E%3Crect x='17.5' y='6' width='5' height='5' rx='1'/%3E%3Crect x='57.5' y='6' width='5' height='5' rx='1'/%3E%3Crect x='97.5' y='6' width='5' height='5' rx='1'/%3E%3Crect x='137.5' y='6' width='5' height='5' rx='1'/%3E%3C/g%3E%3Cellipse cx='20' cy='17' rx='4.5' ry='6.5' fill='%23E5484D'/%3E%3Cellipse cx='60' cy='17' rx='4.5' ry='6.5' fill='%232FA84F'/%3E%3Cellipse cx='100' cy='17' rx='4.5' ry='6.5' fill='%231B74E4'/%3E%3Cellipse cx='140' cy='17' rx='4.5' ry='6.5' fill='%23F5B301'/%3E%3C/svg%3E") repeat-x left top;}
+body.holiday .holiday-lights::before, body.holiday .holiday-lights::after{content:"";position:absolute;inset:0;background-repeat:repeat-x;background-size:160px 26px;animation:twinkle 2.4s ease-in-out infinite;}
+body.holiday .holiday-lights::before{background-image:radial-gradient(circle at 20px 17px,rgba(229,72,77,.6),transparent 11px),radial-gradient(circle at 100px 17px,rgba(27,116,228,.6),transparent 11px);}
+body.holiday .holiday-lights::after{background-image:radial-gradient(circle at 60px 17px,rgba(47,168,79,.6),transparent 11px),radial-gradient(circle at 140px 17px,rgba(245,179,1,.7),transparent 11px);animation-delay:-1.2s;}
+@keyframes twinkle{0%,100%{opacity:1;}50%{opacity:.1;}}
+@media (prefers-reduced-motion:reduce){body.holiday .holiday-lights::before, body.holiday .holiday-lights::after{animation:none;opacity:.6;}}
+body.holiday .top-inner{padding-bottom:4px;}
+@media (min-width:900px){body.holiday .browse-sidebar{top:96px;max-height:calc(100vh - 116px);}}

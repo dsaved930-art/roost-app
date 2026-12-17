@@ -2512,19 +2512,39 @@ function wireSellerCompose(listingId) {
     });
   });
 
+  // A message picked before signing in is kept, so the buyer only has to press Send again.
+  const draftKey = 'roost-draft-' + listingId;
+  let draft = null;
+  try { draft = sessionStorage.getItem(draftKey); } catch (e) { /* private mode or storage off */ }
+  if (draft) {
+    input.value = draft;
+    input.dispatchEvent(new Event('input'));
+    document.querySelectorAll('.compose-chip').forEach(c => c.classList.toggle('active', c.dataset.text === draft));
+  }
+
   const send = async () => {
-    if (!currentUser) { openAuthModal('login', () => renderListingPage(listingId)); return; }
+    if (!currentUser) {
+      try { sessionStorage.setItem(draftKey, input.value); } catch (e) { /* fine, they can retype it */ }
+      openAuthModal('login', () => renderListingPage(listingId));
+      return;
+    }
     const text = input.value.trim();
     errEl.textContent = '';
     if (!text) { errEl.textContent = 'Write a message first.'; return; }
     if (containsUrl(text)) { errEl.textContent = 'Links aren\'t allowed in messages — this helps keep everyone safe from off-platform scams.'; return; }
     sendBtn.disabled = true; sendBtn.textContent = 'Sending…';
     try {
-      await api('/listings/' + listingId + '/message', { method: 'POST', body: JSON.stringify({ body: text }) });
+      const sent = await api('/listings/' + listingId + '/message', { method: 'POST', body: JSON.stringify({ body: text }) });
+      try { sessionStorage.removeItem(draftKey); } catch (e) { /* nothing to clear */ }
       trackConversion('messageSent');
       document.getElementById('seller-compose').innerHTML =
         `<p style="color:var(--muted);font-size:13px;margin:0;">Message sent. <a href="#" id="go-to-inbox" style="color:var(--primary-dark);font-weight:600;">View in Messages</a></p>`;
-      document.getElementById('go-to-inbox').addEventListener('click', (e) => { e.preventDefault(); document.getElementById('tab-messages').click(); });
+      document.getElementById('go-to-inbox').addEventListener('click', (e) => {
+        e.preventDefault();
+        switchView('messages');
+        openThread(sent.conversationId); // straight to the conversation they just started
+        window.scrollTo(0, 0);
+      });
       refreshUnreadBadge();
     } catch (e) {
       errEl.textContent = (e.data && e.data.error) || 'Could not send that message.';
@@ -4116,3 +4136,11 @@ refreshCurrentUser().then(() => { handleVerifyRedirect(); handleConversationRedi
 handleResetTokenRedirect();
 setupGooglePlacesIfConfigured();
 api('/stats/pageview', { method: 'POST' }).catch(() => {});
+
+// Christmas lights under the header. They switch themselves on for late November through January 6
+// (by the visitor's own calendar), so nothing needs removing afterwards.
+(function holidayLights() {
+  const d = new Date(), month = d.getMonth(), day = d.getDate();
+  const inSeason = month === 11 || (month === 10 && day >= 26) || (month === 0 && day <= 6);
+  if (inSeason) document.body.classList.add('holiday');
+})();
